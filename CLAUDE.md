@@ -38,25 +38,37 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   another group's number; they are not real security (the salt is public JS)
 - They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
-- At the end they can copy their results as tab-separated data (pastes into Excel):
-  full detail, or a summary for the professor. The TSV format is unchanged from
-  the original version — keep it stable, the professor's spreadsheet relies on it
+- MINIMAL INFORMATION MODE (`SHOW_FINANCIALS = false`, professor's choice):
+  students see only the price, the unit cost and the units sold in each shop.
+  No totals, revenue, profit, "best round" or total-profit box anywhere. One
+  "Copy data" button: TSV with Group, Type, Price, Unit Cost, Shop 1..10
+  (professor asked to keep the Unit Cost column in the copied data).
+  With `SHOW_FINANCIALS = true` the old view returns (totals, revenue, profit,
+  end-of-game summary, "Copy all data" + "Copy summary (for professor)" in the
+  original TSV formats, which have no unit-cost column)
 - Prices at or below unit cost ask for confirmation before submitting
-- After each round a one-line summary (price, units, profit) is shown
+- After each round a one-line confirmation that the price was recorded
 - Progress (group + prices entered) is saved in localStorage
   (`fmgames-pricing-v2`), so a refresh doesn't lose the game
-- On phones: per-shop columns hidden by default (toggle)
+- The sales table has a "Unit cost" column after Price (each row's own cost)
+- On phones: the first column (round + price) stays fixed while the shop
+  columns scroll sideways. (Per-shop toggle only exists when financials are on)
 
 Deliberately NOT included (professor's decision — part of the learning is
 making sense of raw data, and choices must feel final):
-- no charts, no average-per-shop column or other derived hints
+- no charts, no average-per-shop column, no totals/revenue/profit or other derived hints
 - no "Start over" button; there is no way to restart from the page
 
 ### Demand model (hidden from students)
 - Q per shop = 400 − 20×P + 40×Z, Z ~ N(0, 1), rounded UP to an integer (min 0)
   (taken from the professor's earlier, manually run version of the game)
-- Unit cost = $6 per unit
-- Profit-maximising price = $13  (yields ~140 units/shop, ~$980 profit/shop/round)
+- Unit cost changes during the game (`ROUND_COST = [6, 6, 6, 10, 0]`; `COST = 6`
+  is the starting cost, also used for the historical data). This cost shock is a
+  critical part of the game: students are only told costs "may change later";
+  the new cost is announced at the start of round 4 and round 5 (amber notice +
+  amber unit-cost box)
+- Profit-maximising price = (20 + cost) / 2: $13 at cost 6 (~140 units/shop,
+  ~$980 profit/shop/round), $15 at cost 10, $10 at cost 0
 - Noise is seeded by (group number, round, shop) so results are reproducible:
   the same group entering the same prices always gets the same sales
 
@@ -64,7 +76,7 @@ making sense of raw data, and choices must feel final):
 All defined at the top of the `<script>` in `pricing-game/index.html`:
 - `A`, `B` — demand intercept and slope
 - `NOISE_SD` — noise per shop
-- `COST` — unit variable cost
+- `COST` — starting unit cost; `ROUND_COST` — unit cost in each game round
 - `HIST_P` — the historical prices shown at the start (max 3: seeds 0–2 are
   reserved for history, game rounds use seeds 3–7)
 - `ROUNDS`, `SHOPS` — number of rounds and shops
@@ -73,8 +85,7 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
 - Top: CSS styling
 - Middle: HTML shell (`<div id="app">`)
 - Bottom: JavaScript — seeded PRNG, simulation, game state `S`, screen
-  renderers (`renderStart` / `renderGame` / `renderEnd`), SVG charts
-  (`scatter`, `chartsCard`, `wireCharts`), copy-to-clipboard
+  renderers (`renderStart` / `renderGame` / `renderEnd`), copy-to-clipboard
 - State only stores the prices entered; all sales are recomputed from the seed.
   Don't change `simulate()` or the seed formula during a teaching term — that
   would change every group's results

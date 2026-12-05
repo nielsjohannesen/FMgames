@@ -113,6 +113,12 @@ tr.sep td { border-top: 2px solid var(--border); }
 tr.latest td { background: #eff6ff; }
 th.shop, td.shop { color: #555; }
 table.no-shops .shop { display: none; }
+.info-grid.n3 { grid-template-columns: repeat(3, 1fr); }
+.m-price { display: none; }
+td.cost { color: #555; border-right: 1px solid var(--border); }
+th.cost { border-right: 1px solid var(--border); }
+.info-box .val.changed { color: #b45309; }
+.cost-change { margin-top: 0.9rem; padding: 0.6rem 0.8rem; border-radius: 6px; font-size: 0.9rem; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red);   font-weight: 700; }
 .zer { color: var(--muted); font-weight: 600; }
@@ -191,6 +197,14 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
   .container { padding: 1rem 0.6rem 2.5rem; }
   .card { padding: 1rem; }
   .info-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .info-grid.n3 { grid-template-columns: repeat(3, 1fr); }
+  /* units-only table on phones: price moves into the first column, which stays put while shops scroll */
+  table.units-only th, table.units-only td { padding: 0.4rem 0.45rem; }
+  table.units-only .m-price { display: inline; font-weight: 600; color: #1a1a1a; }
+  table.units-only :is(td, th):nth-child(2) { display: none; }
+  table.units-only :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--border); }
+  table.units-only th:first-child { background: #f0f0eb; }
+  table.units-only tr.latest td:first-child { background: #eff6ff; }
   .info-box { padding: 0.6rem; }
   .info-box .val { font-size: 1.15rem; }
   .price-entry .field { flex: 1; }
@@ -209,13 +223,14 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
 const A         = 400;   // demand intercept  (Q = A - B*P + noise)
 const B         = 20;    // demand slope
 const NOISE_SD  = 40;    // noise = standard normal draw × NOISE_SD, per shop per round
-const COST      = 6;     // variable cost per unit ($)
+const COST      = 6;     // unit cost at the start (also used for the historical data)
+const ROUND_COST = [6, 6, 6, 10, 0];   // unit cost in game rounds 1–5 (cost shock in rounds 4 and 5)
 const SHOPS     = 10;
 const ROUNDS    = 5;
 const HIST_P    = [7, 9];         // historical prices shown at the start (up to 3)
 const MAX_PRICE = 500;            // highest price students may enter
 
-// Optimal price = (A/B + COST) / 2 = (20 + 6) / 2 = 13
+// Optimal price = (A/B + cost) / 2:  cost 6 → $13,  cost 10 → $15,  cost 0 → $10
 // Optimal Q per shop ≈ 140,  profit per shop ≈ $980 per round
 
 const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
@@ -225,6 +240,10 @@ const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 // start again under another group's number. Codes are computed from the
 // group number; change CODE_SALT to issue a completely new set of codes.
 // The professor's printable list is made with the same function (see CLAUDE.md).
+// Minimal information mode: students see ONLY the units sold in each shop.
+// Set to true to also show totals, revenue, profit and the end-of-game summary.
+const SHOW_FINANCIALS = false;
+
 const REQUIRE_CODES = false;   // set to true to require group codes (off while the game is being tuned)
 const CODE_SALT     = 'FM-pricing-2026';
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
@@ -266,19 +285,21 @@ const price$ = p => '$' + (Number.isInteger(p) ? p : p.toFixed(2));
 const n0    = n => Math.round(n).toLocaleString('en-US');
 const pc    = p => p > 0 ? 'pos' : p < 0 ? 'neg' : 'zer';
 
-function makeRow(type, label, price, sales) {
+const costIn = round => ROUND_COST[round - 1] ?? COST;   // unit cost in game round 1..ROUNDS
+
+function makeRow(type, label, price, sales, cost) {
   const total = sum(sales);
-  return { type, label, price, sales, total,
-           revenue: price * total, profit: (price - COST) * total };
+  return { type, label, price, sales, total, cost,
+           revenue: price * total, profit: (price - cost) * total };
 }
 
 // ── State ────────────────────────────────────────────────────────────────────
 // Saved: group, prices.  There is deliberately no way to restart from the page.  Everything else is recomputed from the seed.
 let S = { screen: 'start', group: null, prices: [], err: null, pending: null,
-          flash: null, showShops: window.innerWidth > 760 };
+          flash: null, showShops: !SHOW_FINANCIALS || window.innerWidth > 760 };
 
-const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p)));
-const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p)));
+const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p), COST));
+const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p), costIn(i + 1)));
 const cur    = () => S.prices.length + 1;
 
 function save() {
@@ -310,7 +331,7 @@ function checkPrice(raw) {
     S.err = `Please enter a price between $1 and $${MAX_PRICE}.`; S.pending = null; render(); return;
   }
   S.err = null;
-  if (p <= COST) { S.pending = p; render(); return; }   // ask for confirmation first
+  if (p <= costIn(cur())) { S.pending = p; render(); return; }   // ask for confirmation first
   commitPrice(p);
 }
 
@@ -318,8 +339,9 @@ function commitPrice(p) {
   S.pending = null;
   S.prices.push(p);
   const r = rounds()[S.prices.length - 1];
-  S.flash = `Round ${S.prices.length}: at ${price$(p)} your shops sold ${n0(r.total)} units ` +
-            `for a profit of ${$(r.profit)}.`;
+  S.flash = SHOW_FINANCIALS
+    ? `Round ${S.prices.length}: at ${price$(p)} your shops sold ${n0(r.total)} units for a profit of ${$(r.profit)}.`
+    : `Round ${S.prices.length}: your price of ${price$(p)} has been recorded. Sales per shop are in the table below.`;
   if (S.prices.length >= ROUNDS) S.screen = 'end';
   save(); render();
 }
@@ -327,12 +349,13 @@ function commitPrice(p) {
 // ── Table ────────────────────────────────────────────────────────────────────
 function tableRow(r, cls = '') {
   return `<tr class="${cls}">
-    <td>${r.label}</td>
+    <td>${r.label}<span class="m-price"> · ${price$(r.price)}</span></td>
     <td>${price$(r.price)}</td>
+    <td class="cost">${$(r.cost)}</td>
     ${r.sales.map(s => `<td class="shop">${n0(s)}</td>`).join('')}
-    <td><strong>${n0(r.total)}</strong></td>
+    ${SHOW_FINANCIALS ? `<td><strong>${n0(r.total)}</strong></td>
     <td class="rev">${$(r.revenue)}</td>
-    <td class="${pc(r.profit)}">${$(r.profit)}</td>
+    <td class="${pc(r.profit)}">${$(r.profit)}</td>` : ''}
   </tr>`;
 }
 
@@ -342,17 +365,25 @@ function dataTable(h, rs, highlightLast) {
     ...h.map(r => tableRow(r)),
     ...rs.map((r, i) => tableRow(r, [i === 0 ? 'sep' : '', highlightLast && i === rs.length - 1 ? 'latest' : ''].join(' ')))
   ].join('');
-  return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'}">
-    <thead><tr><th></th><th>Price</th>${shopTH}<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th></tr></thead>
+  const finTH = SHOW_FINANCIALS ? '<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th>' : '';
+  return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'} ${SHOW_FINANCIALS ? '' : 'units-only'}">
+    <thead><tr><th></th><th>Price</th><th class="cost">Unit&nbsp;cost</th>${shopTH}${finTH}</tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
 
 function shopToggle() {
+  if (!SHOW_FINANCIALS) return '';   // shop columns are the only data, so always shown
   return `<label class="toggle"><input type="checkbox" id="shopTgl" ${S.showShops ? 'checked' : ''}> Show sales per shop</label>`;
 }
 
 // ── Copy to clipboard (TSV for Excel) ────────────────────────────────────────
+function unitsTSV() {
+  const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i + 1}`).join('\t');
+  return [`Group\tType\tPrice\tUnit Cost\t${shopH}`, ...[...hist(), ...rounds()].map(r =>
+    `${S.group}\t${r.label}\t${r.price}\t${r.cost}\t${r.sales.join('\t')}`)].join('\n');
+}
+
 function fullTSV() {
   const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i + 1}`).join('\t');
   const hdr   = `Group\tType\tPrice\t${shopH}\tTotal Units\tRevenue\tProfit`;
@@ -394,8 +425,8 @@ function attachCopy(id, fn) {
 function copyStrip(prompt) {
   return `<div class="copy-strip">
     <p>${prompt}</p>
-    ${copyBtn('cpFull', 'Copy all data')}
-    ${copyBtn('cpSum', 'Copy summary (for professor)')}
+    ${SHOW_FINANCIALS ? copyBtn('cpFull', 'Copy all data') + copyBtn('cpSum', 'Copy summary (for professor)')
+                      : copyBtn('cpUnits', 'Copy data')}
   </div>`;
 }
 
@@ -404,8 +435,9 @@ function howToPlay() {
   return `<div class="how"><ol>
     <li>You manage <strong>${SHOPS} identical shops</strong>. Each round you choose <strong>one price</strong> that applies to all of them.</li>
     <li>Sales at each shop depend on the price you set, plus some random variation from shop to shop and round to round.</li>
-    <li>Every unit costs you <strong>${$(COST)}</strong>, so
-      <span class="formula">profit = (price − ${$(COST)}) × units sold</span>.</li>
+    <li>Each unit currently costs you <strong>${$(COST)}</strong> to supply, so
+      <span class="formula">profit = (price − unit cost) × units sold</span>.
+      Unit costs may change later in the game.</li>
     <li>You start with sales data from ${['one', 'two', 'three'][HIST_P.length - 1]} earlier prices (${HIST_P.map(p => price$(p)).join(' and ')}).
       Use it, and the results of each round, to work out which price earns the most profit.</li>
     <li>You have <strong>${ROUNDS} rounds</strong>. Your score is your total profit across all rounds.</li>
@@ -442,7 +474,7 @@ function header(status) {
 }
 
 function infoGrid(boxes) {
-  return `<div class="info-grid">${boxes.map(([l, v, c = '']) =>
+  return `<div class="info-grid n${boxes.length}">${boxes.map(([l, v, c = '']) =>
     `<div class="info-box"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`).join('')}</div>`;
 }
 
@@ -450,12 +482,14 @@ function renderGame() {
   const h = hist(), rs = rounds();
   const totProfit = sum(rs.map(r => r.profit));
   const c = cur();
+  const cost = costIn(c), prevCost = c === 1 ? COST : costIn(c - 1);
+  const costChanged = cost !== prevCost;
 
   const flash = S.flash ? `<div class="alert alert-info">${S.flash}</div>` : '';
 
   const pending = S.pending !== null ? `<div class="warn">
-      At ${price$(S.pending)} you earn ${S.pending < COST ? 'less than' : 'exactly'} your unit cost of ${$(COST)},
-      so you ${S.pending < COST ? 'lose money on every unit you sell' : 'make no profit on any unit'}. Are you sure?<br>
+      At ${price$(S.pending)} you earn ${S.pending < cost ? 'less than' : 'exactly'} your unit cost of ${$(cost)},
+      so you ${S.pending < cost ? 'lose money on every unit you sell' : 'make no profit on any unit'}. Are you sure?<br>
       <button class="btn btn-sm" id="confirmBtn">Yes, use ${price$(S.pending)}</button>
       <button class="btn btn-sm btn-ghost" id="cancelBtn">Change price</button>
     </div>` : '';
@@ -469,9 +503,11 @@ function renderGame() {
       </div>
       <button class="btn" id="subBtn">Submit price →</button>
     </div>
+    ${costChanged ? `<div class="cost-change"><strong>Unit cost has changed.</strong>
+       From this round each unit costs <strong>${$(cost)}</strong> (previously ${$(prevCost)}).</div>` : ''}
     ${S.err ? `<div class="err">${S.err}</div>` : ''}
     ${pending}
-    <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost is ${$(COST)}.</p>
+    <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost this round is ${$(cost)}.</p>
   </div>`;
 
   const howCard = `<details class="card how-card" ${S.prices.length === 0 ? 'open' : ''}>
@@ -486,8 +522,8 @@ function renderGame() {
 
   return `${header('')}
   <div class="container">
-    ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(COST)], ['Round', `${c} / ${ROUNDS}`],
-                ['Total profit', $(totProfit), pc(totProfit)]])}
+    ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(cost), costChanged ? 'changed' : ''], ['Round', `${c} / ${ROUNDS}`],
+                ...(SHOW_FINANCIALS ? [['Total profit', $(totProfit), pc(totProfit)]] : [])])}
     ${flash}${priceCard}${howCard}${dataCard}
   </div>`;
 }
@@ -500,9 +536,11 @@ function renderEnd() {
   return `${header(' — complete')}
   <div class="container">
     ${S.flash ? `<div class="alert alert-info">${S.flash}</div>` : ''}
-    <div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send the <em>summary</em> to your professor.</div>
-    ${infoGrid([['Group', '#' + S.group], ['Total profit', $(totProfit), pc(totProfit)],
-                ['Best price', price$(best.price)], ['Best round profit', $(best.profit), pc(best.profit)]])}
+    ${SHOW_FINANCIALS
+      ? `<div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send the <em>summary</em> to your professor.</div>
+         ${infoGrid([['Group', '#' + S.group], ['Total profit', $(totProfit), pc(totProfit)],
+                     ['Best price', price$(best.price)], ['Best round profit', $(best.profit), pc(best.profit)]])}`
+      : `<div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send it to your professor.</div>`}
     <div class="card">
       <div class="card-head"><div class="card-title">Full results — all rounds</div>${shopToggle()}</div>
       ${dataTable(h, rs, false)}
@@ -541,6 +579,7 @@ function render() {
 
   attachCopy('cpFull', fullTSV);
   attachCopy('cpSum',  summaryTSV);
+  attachCopy('cpUnits', unitsTSV);
 
   // keep focus where the user types (skip on touch devices to avoid popping the keyboard)
   if (S.screen === 'game' && S.pending === null && !('ontouchstart' in window)) {
