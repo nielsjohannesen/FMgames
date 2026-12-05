@@ -115,6 +115,8 @@ th.shop, td.shop { color: #555; }
 table.no-shops .shop { display: none; }
 .info-grid.n3 { grid-template-columns: repeat(3, 1fr); }
 .m-price { display: none; }
+td.cost { color: #555; border-right: 1px solid var(--border); }
+th.cost { border-right: 1px solid var(--border); }
 .info-box .val.changed { color: #b45309; }
 .cost-change { margin-top: 0.9rem; padding: 0.6rem 0.8rem; border-radius: 6px; font-size: 0.9rem; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
 .pos { color: var(--green); font-weight: 700; }
@@ -349,6 +351,7 @@ function tableRow(r, cls = '') {
   return `<tr class="${cls}">
     <td>${r.label}<span class="m-price"> · ${price$(r.price)}</span></td>
     <td>${price$(r.price)}</td>
+    <td class="cost">${$(r.cost)}</td>
     ${r.sales.map(s => `<td class="shop">${n0(s)}</td>`).join('')}
     ${SHOW_FINANCIALS ? `<td><strong>${n0(r.total)}</strong></td>
     <td class="rev">${$(r.revenue)}</td>
@@ -364,7 +367,7 @@ function dataTable(h, rs, highlightLast) {
   ].join('');
   const finTH = SHOW_FINANCIALS ? '<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th>' : '';
   return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'} ${SHOW_FINANCIALS ? '' : 'units-only'}">
-    <thead><tr><th></th><th>Price</th>${shopTH}${finTH}</tr></thead>
+    <thead><tr><th></th><th>Price</th><th class="cost">Unit&nbsp;cost</th>${shopTH}${finTH}</tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
@@ -377,8 +380,8 @@ function shopToggle() {
 // ── Copy to clipboard (TSV for Excel) ────────────────────────────────────────
 function unitsTSV() {
   const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i + 1}`).join('\t');
-  return [`Group\tType\tPrice\t${shopH}`, ...[...hist(), ...rounds()].map(r =>
-    `${S.group}\t${r.label}\t${r.price}\t${r.sales.join('\t')}`)].join('\n');
+  return [`Group\tType\tPrice\tUnit Cost\t${shopH}`, ...[...hist(), ...rounds()].map(r =>
+    `${S.group}\t${r.label}\t${r.price}\t${r.cost}\t${r.sales.join('\t')}`)].join('\n');
 }
 
 function fullTSV() {

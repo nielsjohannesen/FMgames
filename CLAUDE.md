@@ -39,16 +39,18 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 - They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
 - MINIMAL INFORMATION MODE (`SHOW_FINANCIALS = false`, professor's choice):
-  students see only the price and the units sold in each shop. No totals,
-  revenue, profit, "best round" or total-profit box anywhere. One "Copy data"
-  button: TSV with Group, Type, Price, Shop 1..10.
+  students see only the price, the unit cost and the units sold in each shop.
+  No totals, revenue, profit, "best round" or total-profit box anywhere. One
+  "Copy data" button: TSV with Group, Type, Price, Unit Cost, Shop 1..10
+  (professor asked to keep the Unit Cost column in the copied data).
   With `SHOW_FINANCIALS = true` the old view returns (totals, revenue, profit,
   end-of-game summary, "Copy all data" + "Copy summary (for professor)" in the
-  original TSV format)
+  original TSV formats, which have no unit-cost column)
 - Prices at or below unit cost ask for confirmation before submitting
 - After each round a one-line confirmation that the price was recorded
 - Progress (group + prices entered) is saved in localStorage
   (`fmgames-pricing-v2`), so a refresh doesn't lose the game
+- The sales table has a "Unit cost" column after Price (each row's own cost)
 - On phones: the first column (round + price) stays fixed while the shop
   columns scroll sideways. (Per-shop toggle only exists when financials are on)
 
