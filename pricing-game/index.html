@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>Pricing Game — Firms &amp; Markets</title>
 <style>
 :root {
@@ -14,9 +15,6 @@
   --card:  #ffffff;
   --border:#e2e2dc;
   --muted: #6b7280;
-  /* chart series */
-  --s-hist:  #d97706;   /* historical data */
-  --s-round: #2563eb;   /* your rounds */
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -38,12 +36,6 @@ header {
 }
 header h1 { font-size: 1.1rem; font-weight: 600; }
 header .meta { font-size: 0.85rem; opacity: 0.75; display: flex; align-items: center; gap: 0.9rem; }
-header a.home { color: #fff; opacity: 0.65; text-decoration: none; font-size: 0.85rem; margin-right: 1rem; font-weight: 400; }
-header a.home:hover { opacity: 1; }
-header button.link { background: none; border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 5px; padding: 0.2rem 0.6rem; font-size: 0.78rem; cursor: pointer; }
-header button.link:hover { background: rgba(255,255,255,.1); }
-.home-link { display: inline-block; margin: 1rem 0 0 1rem; font-size: 0.85rem; color: var(--muted); text-decoration: none; }
-.home-link:hover { color: var(--blue); }
 .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 
 /* ── Cards ── */
@@ -121,7 +113,6 @@ tr.sep td { border-top: 2px solid var(--border); }
 tr.latest td { background: #eff6ff; }
 th.shop, td.shop { color: #555; }
 table.no-shops .shop { display: none; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.4rem; vertical-align: 1px; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red);   font-weight: 700; }
 .zer { color: var(--muted); font-weight: 600; }
@@ -173,39 +164,6 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
 .field input { width: 160px; }
 .price-hint { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; }
 
-/* ── Charts ── */
-.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-.chart h4 { font-size: 0.85rem; font-weight: 600; color: #333; margin-bottom: 0.15rem; }
-.chart .chart-sub { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.4rem; }
-.chart { position: relative; }
-.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-.chart .grid line { stroke: #ecece6; stroke-width: 1; }
-.chart .zero { stroke: #9ca3af; stroke-width: 1; }
-.chart .axis text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.chart .axis-title { font-size: 11px; fill: var(--muted); }
-.chart .pt { stroke: #fff; stroke-width: 2; }
-.chart .pt.hist { fill: var(--s-hist); }
-.chart .pt.round { fill: var(--s-round); }
-.chart .lbl { font-size: 10px; fill: #333; font-weight: 600; pointer-events: none; }
-.chart .hit { fill: transparent; cursor: default; }
-.chart .pt.hover { stroke: #1a1a1a; }
-.legend { display: flex; gap: 1.25rem; font-size: 0.8rem; color: #333; margin-bottom: 0.9rem; flex-wrap: wrap; }
-.legend span { display: inline-flex; align-items: center; }
-.tip {
-  position: absolute;
-  pointer-events: none;
-  background: #1a1a1a;
-  color: #fff;
-  font-size: 0.75rem;
-  padding: 0.4rem 0.55rem;
-  border-radius: 5px;
-  white-space: nowrap;
-  transform: translate(-50%, calc(-100% - 10px));
-  display: none;
-  z-index: 5;
-  line-height: 1.45;
-}
-
 /* ── Copy strip ── */
 .copy-strip {
   margin-top: 1rem;
@@ -225,13 +183,9 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
 .alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
 
 /* ── Small screens ── */
-@media (max-width: 760px) {
-  .charts { grid-template-columns: 1fr; }
-}
 @media (max-width: 640px) {
   header { padding: 0.75rem 1rem; }
   header h1 { font-size: 0.95rem; }
-  header a.home { display: block; margin: 0 0 0.2rem; }
   .container { padding: 1rem 0.6rem 2.5rem; }
   .card { padding: 1rem; }
   .info-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
@@ -242,7 +196,6 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
   table { font-size: 0.78rem; }
   th, td { padding: 0.4rem 0.45rem; }
   .start-wrap { margin-top: 1.25rem; }
-  table.no-shops .rev { display: none; }   /* keep Profit on screen; revenue = price × units */
   .start-wrap h1 { font-size: 1.6rem; }
 }
 </style>
@@ -251,19 +204,19 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
 <div id="app"></div>
 <script>
 // ── Parameters (calibrate here) ──────────────────────────────────────────────
-const A         = 200;   // demand intercept  (Q = A - B*P + noise)
-const B         = 5;     // demand slope
-const NOISE_SD  = 8;     // std dev of noise per shop per round
-const COST      = 20;    // variable cost per unit ($)
+const A         = 400;   // demand intercept  (Q = A - B*P + noise)
+const B         = 20;    // demand slope
+const NOISE_SD  = 40;    // noise = standard normal draw × NOISE_SD, per shop per round
+const COST      = 6;     // variable cost per unit ($)
 const SHOPS     = 10;
 const ROUNDS    = 5;
-const HIST_P    = [15, 20, 25];   // historical prices shown at the start
+const HIST_P    = [7, 9, 11];     // historical prices shown at the start
 const MAX_PRICE = 500;            // highest price students may enter
 
-// Optimal price = (A/B + COST) / 2 = (40 + 20) / 2 = 30
-// Optimal Q per shop ≈ 50,  profit per shop ≈ $500
+// Optimal price = (A/B + COST) / 2 = (20 + 6) / 2 = 13
+// Optimal Q per shop ≈ 140,  profit per shop ≈ $980 per round
 
-const STORE_KEY = 'fmgames-pricing-v1';   // progress saved in the browser
+const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 
 // ── Seeded PRNG ──────────────────────────────────────────────────────────────
 function rng32(seed) {
@@ -284,7 +237,7 @@ function normal(rng) {   // Box-Muller
 function simulate(group, roundIdx, price) {
   return Array.from({ length: SHOPS }, (_, shop) => {
     const r = rng32((group * 100 + roundIdx) * 1000 + shop + 1);
-    return Math.max(0, Math.round(A - B * price + normal(r) * NOISE_SD));
+    return Math.max(0, Math.ceil(A - B * price + normal(r) * NOISE_SD));   // rounded up
   });
 }
 
@@ -293,17 +246,16 @@ const sum   = a => a.reduce((x, y) => x + y, 0);
 const $     = n => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
 const price$ = p => '$' + (Number.isInteger(p) ? p : p.toFixed(2));
 const n0    = n => Math.round(n).toLocaleString('en-US');
-const n1    = n => (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1 });
 const pc    = p => p > 0 ? 'pos' : p < 0 ? 'neg' : 'zer';
 
 function makeRow(type, label, price, sales) {
   const total = sum(sales);
-  return { type, label, price, sales, total, avg: total / SHOPS,
+  return { type, label, price, sales, total,
            revenue: price * total, profit: (price - COST) * total };
 }
 
 // ── State ────────────────────────────────────────────────────────────────────
-// Saved: screen, group, prices.  Everything else is recomputed from the seed.
+// Saved: group, prices.  There is deliberately no way to restart from the page.  Everything else is recomputed from the seed.
 let S = { screen: 'start', group: null, prices: [], err: null, pending: null,
           flash: null, showShops: window.innerWidth > 760 };
 
@@ -334,15 +286,6 @@ function startGame(g) {
   save(); render();
 }
 
-function startOver() {
-  const msg = S.screen === 'end'
-    ? 'Start a new game? Make sure you have copied your results first.'
-    : 'Start over? Your current game will be lost.';
-  if (!confirm(msg)) return;
-  Object.assign(S, { screen: 'start', group: null, prices: [], err: null, pending: null, flash: null });
-  save(); render();
-}
-
 function checkPrice(raw) {
   const p = Math.round(parseFloat(raw) * 100) / 100;
   if (raw === '' || isNaN(p) || p <= 0 || p > MAX_PRICE) {
@@ -358,20 +301,18 @@ function commitPrice(p) {
   S.prices.push(p);
   const r = rounds()[S.prices.length - 1];
   S.flash = `Round ${S.prices.length}: at ${price$(p)} your shops sold ${n0(r.total)} units ` +
-            `(${n1(r.avg)} per shop) for a profit of ${$(r.profit)}.`;
+            `for a profit of ${$(r.profit)}.`;
   if (S.prices.length >= ROUNDS) S.screen = 'end';
   save(); render();
 }
 
 // ── Table ────────────────────────────────────────────────────────────────────
 function tableRow(r, cls = '') {
-  const color = r.type === 'hist' ? 'var(--s-hist)' : 'var(--s-round)';
   return `<tr class="${cls}">
-    <td><span class="dot" style="background:${color}"></span>${r.label}</td>
+    <td>${r.label}</td>
     <td>${price$(r.price)}</td>
     ${r.sales.map(s => `<td class="shop">${n0(s)}</td>`).join('')}
     <td><strong>${n0(r.total)}</strong></td>
-    <td>${n1(r.avg)}</td>
     <td class="rev">${$(r.revenue)}</td>
     <td class="${pc(r.profit)}">${$(r.profit)}</td>
   </tr>`;
@@ -384,100 +325,13 @@ function dataTable(h, rs, highlightLast) {
     ...rs.map((r, i) => tableRow(r, [i === 0 ? 'sep' : '', highlightLast && i === rs.length - 1 ? 'latest' : ''].join(' ')))
   ].join('');
   return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'}">
-    <thead><tr><th></th><th>Price</th>${shopTH}<th>Total&nbsp;units</th><th>Avg&nbsp;/&nbsp;shop</th><th class="rev">Revenue</th><th>Profit</th></tr></thead>
+    <thead><tr><th></th><th>Price</th>${shopTH}<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
 
 function shopToggle() {
   return `<label class="toggle"><input type="checkbox" id="shopTgl" ${S.showShops ? 'checked' : ''}> Show sales per shop</label>`;
-}
-
-// ── Charts (plain SVG) ───────────────────────────────────────────────────────
-function niceTicks(lo, hi, count = 5) {
-  if (lo === hi) { lo -= 1; hi += 1; }
-  const raw = (hi - lo) / count;
-  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
-  const start = Math.floor(lo / step) * step, end = Math.ceil(hi / step) * step;
-  const t = [];
-  for (let v = start; v <= end + step / 2; v += step) t.push(Math.round(v * 1e6) / 1e6);
-  return t;
-}
-
-function scatter(id, pts, yKey, yFmt, yTitle) {
-  const narrow = window.innerWidth < 640;   // smaller canvas on phones so text stays legible
-  const W = narrow ? 340 : 520, H = narrow ? 230 : 280, m = { l: narrow ? 52 : 58, r: 12, t: 14, b: 42 };
-  const xs = pts.map(p => p.price), ys = pts.map(p => p[yKey]);
-  const xt = niceTicks(Math.max(0, Math.min(...xs) - 5), Math.max(...xs) + 5);
-  const yt = niceTicks(Math.min(0, ...ys), Math.max(0, ...ys) * 1.08 || 1);
-  const x0 = xt[0], x1 = xt[xt.length - 1], y0 = yt[0], y1 = yt[yt.length - 1];
-  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
-  const Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
-
-  const grid = yt.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>`).join('');
-  const yAxis = yt.map(v => `<text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${yFmt(v)}</text>`).join('');
-  const xAxis = xt.map(v => `<text x="${X(v)}" y="${H - m.b + 20}" text-anchor="middle">$${v}</text>`).join('');
-  const zero = y0 < 0 ? `<line class="zero" x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}"/>` : '';
-
-  const marks = pts.map((p, i) => {
-    const cx = X(p.price), cy = Y(p[yKey]);
-    const lbl = p.type === 'round' ? `<text class="lbl" x="${cx + 8}" y="${cy - 7}">R${p.label.split(' ')[1]}</text>` : '';
-    return `<g><circle class="pt ${p.type}" cx="${cx}" cy="${cy}" r="5.5"/>${lbl}` +
-           `<circle class="hit" cx="${cx}" cy="${cy}" r="12" data-i="${i}"/></g>`;
-  }).join('');
-
-  return `<svg id="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${yTitle} by price">
-    <g class="grid">${grid}</g>${zero}
-    <g class="axis">${yAxis}${xAxis}</g>
-    <text class="axis-title" x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">Price</text>
-    ${marks}
-  </svg><div class="tip"></div>`;
-}
-
-function chartsCard(h, rs) {
-  const pts = [...h, ...rs];
-  const legend = `<div class="legend">
-    <span><span class="dot" style="background:var(--s-hist)"></span>Historical data</span>
-    <span><span class="dot" style="background:var(--s-round)"></span>Your rounds (R1–R${ROUNDS})</span>
-  </div>`;
-  return `<div class="card">
-    <div class="card-title">Charts</div>
-    ${legend}
-    <div class="charts">
-      <div class="chart" data-chart="avg">
-        <h4>Units sold per shop</h4><div class="chart-sub">Average across your ${SHOPS} shops</div>
-        ${scatter('chAvg', pts, 'avg', v => n0(v), 'Units sold per shop')}
-      </div>
-      <div class="chart" data-chart="profit">
-        <h4>Total profit</h4><div class="chart-sub">All ${SHOPS} shops, per round</div>
-        ${scatter('chProfit', pts, 'profit', v => $(v), 'Total profit')}
-      </div>
-    </div>
-  </div>`;
-}
-
-function wireCharts(pts) {
-  document.querySelectorAll('.chart').forEach(box => {
-    const tip = box.querySelector('.tip');
-    box.querySelectorAll('.hit').forEach(hit => {
-      const p = pts[+hit.dataset.i];
-      const show = () => {
-        const svg = box.querySelector('svg'), sr = svg.getBoundingClientRect(), br = box.getBoundingClientRect();
-        const scale = sr.width / svg.viewBox.baseVal.width;
-        tip.innerHTML = `<strong>${p.label}</strong> · price ${price$(p.price)}<br>` +
-          `${n1(p.avg)} units per shop · ${n0(p.total)} total<br>profit ${$(p.profit)}`;
-        tip.style.left = (sr.left - br.left + hit.cx.baseVal.value * scale) + 'px';
-        tip.style.top  = (sr.top  - br.top  + hit.cy.baseVal.value * scale) + 'px';
-        tip.style.display = 'block';
-        hit.parentNode.querySelector('.pt').classList.add('hover');
-      };
-      const hide = () => { tip.style.display = 'none'; hit.parentNode.querySelector('.pt').classList.remove('hover'); };
-      hit.addEventListener('mouseenter', show);
-      hit.addEventListener('mouseleave', hide);
-      hit.addEventListener('touchstart', show, { passive: true });
-    });
-  });
 }
 
 // ── Copy to clipboard (TSV for Excel) ────────────────────────────────────────
@@ -541,8 +395,7 @@ function howToPlay() {
 }
 
 function renderStart() {
-  return `<a class="home-link" href="../">← All games</a>
-  <div class="start-wrap">
+  return `<div class="start-wrap">
     <h1>Pricing Game</h1>
     <p class="sub">Firms &amp; Markets</p>
     <div class="card">
@@ -557,15 +410,15 @@ function renderStart() {
         <button class="btn" id="startBtn">Start →</button>
       </div>
       <div class="err" id="gErr"></div>
-      <p class="note">Your progress is saved in this browser, so it is safe to refresh the page.</p>
+      <p class="note">Check your group number carefully: you play the game once, and your choices cannot be undone.</p>
     </div>
   </div>`;
 }
 
 function header(status) {
   return `<header>
-    <h1><a class="home" href="../">← All games</a>Pricing Game — Firms &amp; Markets</h1>
-    <span class="meta">Group #${S.group}${status}<button class="link" id="resetBtn">Start over</button></span>
+    <h1>Pricing Game — Firms &amp; Markets</h1>
+    <span class="meta">Group #${S.group}${status}</span>
   </header>`;
 }
 
@@ -593,7 +446,7 @@ function renderGame() {
     <div class="price-entry">
       <div class="field">
         <label for="pIn">Price per unit ($)</label>
-        <input type="number" id="pIn" placeholder="e.g. 22" min="1" max="${MAX_PRICE}" step="0.01" inputmode="decimal" autofocus>
+        <input type="number" id="pIn" placeholder="Your price" min="1" max="${MAX_PRICE}" step="0.01" inputmode="decimal" autofocus>
       </div>
       <button class="btn" id="subBtn">Submit price →</button>
     </div>
@@ -616,7 +469,7 @@ function renderGame() {
   <div class="container">
     ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(COST)], ['Round', `${c} / ${ROUNDS}`],
                 ['Total profit', $(totProfit), pc(totProfit)]])}
-    ${flash}${priceCard}${howCard}${chartsCard(h, rs)}${dataCard}
+    ${flash}${priceCard}${howCard}${dataCard}
   </div>`;
 }
 
@@ -636,7 +489,6 @@ function renderEnd() {
       ${dataTable(h, rs, false)}
       ${copyStrip('Copy your results (tab-separated, pastes into Excel):')}
     </div>
-    ${chartsCard(h, rs)}
   </div>`;
 }
 
@@ -664,10 +516,8 @@ function render() {
   on('subBtn', 'click', submit); enter('pIn', submit);
   on('confirmBtn', 'click', () => commitPrice(S.pending));
   on('cancelBtn', 'click', () => { S.pending = null; render(); });
-  on('resetBtn', 'click', startOver);
   on('shopTgl', 'change', e => { S.showShops = e.target.checked; render(); });
 
-  if (S.screen !== 'start') wireCharts([...hist(), ...rounds()]);
   attachCopy('cpFull', fullTSV);
   attachCopy('cpSum',  summaryTSV);
 
@@ -676,12 +526,6 @@ function render() {
     const p = document.getElementById('pIn'); if (p) p.focus({ preventScroll: true });
   }
 }
-
-let wasNarrow = window.innerWidth < 640;
-window.addEventListener('resize', () => {
-  const n = window.innerWidth < 640;
-  if (n !== wasNarrow && S.screen !== 'start') { wasNarrow = n; render(); } else wasNarrow = n;
-});
 
 load();
 render();
