@@ -26,7 +26,15 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 - They see historical sales data at 3 pre-set prices ($15, $20, $25)
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
 - At the end they can copy their results as tab-separated data (pastes into Excel):
-  full detail, or a summary for the professor
+  full detail, or a summary for the professor. The TSV format is unchanged from
+  the original version — keep it stable, the professor's spreadsheet relies on it
+- Two scatter charts (avg units per shop vs price, total profit vs price) with
+  hover tooltips; historical points orange, the group's rounds blue and labelled R1–R5
+- Prices at or below unit cost ask for confirmation before submitting
+- Progress (group + prices entered) is saved in localStorage
+  (`fmgames-pricing-v1`), so a refresh doesn't lose the game; "Start over" clears it
+- On phones: per-shop columns hidden by default (toggle), Revenue column hidden
+  when shop columns are hidden, charts drawn on a narrower canvas
 
 ### Demand model (hidden from students)
 - Q per shop = 200 − 5×P + noise,  noise ~ N(0, 8)
@@ -47,14 +55,16 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
 - Top: CSS styling
 - Middle: HTML shell (`<div id="app">`)
 - Bottom: JavaScript — seeded PRNG, simulation, game state `S`, screen
-  renderers (`renderStart` / `renderGame` / `renderEnd`), copy-to-clipboard
+  renderers (`renderStart` / `renderGame` / `renderEnd`), SVG charts
+  (`scatter`, `chartsCard`, `wireCharts`), copy-to-clipboard
+- State only stores the prices entered; all sales are recomputed from the seed.
+  Don't change `simulate()` or the seed formula — that would change every
+  group's results
 
 ## To do
 - Polish the pricing game:
   - Calibrate demand parameters once the professor decides on target price range
-  - Add a chart showing price vs. profit as rounds accumulate
-  - Tweak student-facing instructions
-  - Mobile layout
+  - Tweak student-facing instructions (first draft done: "How it works" list)
   - Option to add fixed costs per shop per round
   - Professor summary page (password-protected or hidden URL)
   - Consider a mailto / Formspree button so students can email results directly
