@@ -115,6 +115,8 @@ th.shop, td.shop { color: #555; }
 table.no-shops .shop { display: none; }
 .info-grid.n3 { grid-template-columns: repeat(3, 1fr); }
 .m-price { display: none; }
+.info-box .val.changed { color: #b45309; }
+.cost-change { margin-top: 0.9rem; padding: 0.6rem 0.8rem; border-radius: 6px; font-size: 0.9rem; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red);   font-weight: 700; }
 .zer { color: var(--muted); font-weight: 600; }
@@ -219,13 +221,14 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
 const A         = 400;   // demand intercept  (Q = A - B*P + noise)
 const B         = 20;    // demand slope
 const NOISE_SD  = 40;    // noise = standard normal draw × NOISE_SD, per shop per round
-const COST      = 6;     // variable cost per unit ($)
+const COST      = 6;     // unit cost at the start (also used for the historical data)
+const ROUND_COST = [6, 6, 6, 10, 0];   // unit cost in game rounds 1–5 (cost shock in rounds 4 and 5)
 const SHOPS     = 10;
 const ROUNDS    = 5;
 const HIST_P    = [7, 9];         // historical prices shown at the start (up to 3)
 const MAX_PRICE = 500;            // highest price students may enter
 
-// Optimal price = (A/B + COST) / 2 = (20 + 6) / 2 = 13
+// Optimal price = (A/B + cost) / 2:  cost 6 → $13,  cost 10 → $15,  cost 0 → $10
 // Optimal Q per shop ≈ 140,  profit per shop ≈ $980 per round
 
 const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
@@ -280,10 +283,12 @@ const price$ = p => '$' + (Number.isInteger(p) ? p : p.toFixed(2));
 const n0    = n => Math.round(n).toLocaleString('en-US');
 const pc    = p => p > 0 ? 'pos' : p < 0 ? 'neg' : 'zer';
 
-function makeRow(type, label, price, sales) {
+const costIn = round => ROUND_COST[round - 1] ?? COST;   // unit cost in game round 1..ROUNDS
+
+function makeRow(type, label, price, sales, cost) {
   const total = sum(sales);
-  return { type, label, price, sales, total,
-           revenue: price * total, profit: (price - COST) * total };
+  return { type, label, price, sales, total, cost,
+           revenue: price * total, profit: (price - cost) * total };
 }
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -291,8 +296,8 @@ function makeRow(type, label, price, sales) {
 let S = { screen: 'start', group: null, prices: [], err: null, pending: null,
           flash: null, showShops: !SHOW_FINANCIALS || window.innerWidth > 760 };
 
-const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p)));
-const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p)));
+const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p), COST));
+const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p), costIn(i + 1)));
 const cur    = () => S.prices.length + 1;
 
 function save() {
@@ -324,7 +329,7 @@ function checkPrice(raw) {
     S.err = `Please enter a price between $1 and $${MAX_PRICE}.`; S.pending = null; render(); return;
   }
   S.err = null;
-  if (p <= COST) { S.pending = p; render(); return; }   // ask for confirmation first
+  if (p <= costIn(cur())) { S.pending = p; render(); return; }   // ask for confirmation first
   commitPrice(p);
 }
 
@@ -427,8 +432,9 @@ function howToPlay() {
   return `<div class="how"><ol>
     <li>You manage <strong>${SHOPS} identical shops</strong>. Each round you choose <strong>one price</strong> that applies to all of them.</li>
     <li>Sales at each shop depend on the price you set, plus some random variation from shop to shop and round to round.</li>
-    <li>Every unit costs you <strong>${$(COST)}</strong>, so
-      <span class="formula">profit = (price − ${$(COST)}) × units sold</span>.</li>
+    <li>Each unit currently costs you <strong>${$(COST)}</strong> to supply, so
+      <span class="formula">profit = (price − unit cost) × units sold</span>.
+      Unit costs may change later in the game.</li>
     <li>You start with sales data from ${['one', 'two', 'three'][HIST_P.length - 1]} earlier prices (${HIST_P.map(p => price$(p)).join(' and ')}).
       Use it, and the results of each round, to work out which price earns the most profit.</li>
     <li>You have <strong>${ROUNDS} rounds</strong>. Your score is your total profit across all rounds.</li>
@@ -473,12 +479,14 @@ function renderGame() {
   const h = hist(), rs = rounds();
   const totProfit = sum(rs.map(r => r.profit));
   const c = cur();
+  const cost = costIn(c), prevCost = c === 1 ? COST : costIn(c - 1);
+  const costChanged = cost !== prevCost;
 
   const flash = S.flash ? `<div class="alert alert-info">${S.flash}</div>` : '';
 
   const pending = S.pending !== null ? `<div class="warn">
-      At ${price$(S.pending)} you earn ${S.pending < COST ? 'less than' : 'exactly'} your unit cost of ${$(COST)},
-      so you ${S.pending < COST ? 'lose money on every unit you sell' : 'make no profit on any unit'}. Are you sure?<br>
+      At ${price$(S.pending)} you earn ${S.pending < cost ? 'less than' : 'exactly'} your unit cost of ${$(cost)},
+      so you ${S.pending < cost ? 'lose money on every unit you sell' : 'make no profit on any unit'}. Are you sure?<br>
       <button class="btn btn-sm" id="confirmBtn">Yes, use ${price$(S.pending)}</button>
       <button class="btn btn-sm btn-ghost" id="cancelBtn">Change price</button>
     </div>` : '';
@@ -492,9 +500,11 @@ function renderGame() {
       </div>
       <button class="btn" id="subBtn">Submit price →</button>
     </div>
+    ${costChanged ? `<div class="cost-change"><strong>Unit cost has changed.</strong>
+       From this round each unit costs <strong>${$(cost)}</strong> (previously ${$(prevCost)}).</div>` : ''}
     ${S.err ? `<div class="err">${S.err}</div>` : ''}
     ${pending}
-    <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost is ${$(COST)}.</p>
+    <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost this round is ${$(cost)}.</p>
   </div>`;
 
   const howCard = `<details class="card how-card" ${S.prices.length === 0 ? 'open' : ''}>
@@ -509,7 +519,7 @@ function renderGame() {
 
   return `${header('')}
   <div class="container">
-    ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(COST)], ['Round', `${c} / ${ROUNDS}`],
+    ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(cost), costChanged ? 'changed' : ''], ['Round', `${c} / ${ROUNDS}`],
                 ...(SHOW_FINANCIALS ? [['Total profit', $(totProfit), pc(totProfit)]] : [])])}
     ${flash}${priceCard}${howCard}${dataCard}
   </div>`;

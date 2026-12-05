@@ -60,8 +60,13 @@ making sense of raw data, and choices must feel final):
 ### Demand model (hidden from students)
 - Q per shop = 400 − 20×P + 40×Z, Z ~ N(0, 1), rounded UP to an integer (min 0)
   (taken from the professor's earlier, manually run version of the game)
-- Unit cost = $6 per unit
-- Profit-maximising price = $13  (yields ~140 units/shop, ~$980 profit/shop/round)
+- Unit cost changes during the game (`ROUND_COST = [6, 6, 6, 10, 0]`; `COST = 6`
+  is the starting cost, also used for the historical data). This cost shock is a
+  critical part of the game: students are only told costs "may change later";
+  the new cost is announced at the start of round 4 and round 5 (amber notice +
+  amber unit-cost box)
+- Profit-maximising price = (20 + cost) / 2: $13 at cost 6 (~140 units/shop,
+  ~$980 profit/shop/round), $15 at cost 10, $10 at cost 0
 - Noise is seeded by (group number, round, shop) so results are reproducible:
   the same group entering the same prices always gets the same sales
 
@@ -69,7 +74,7 @@ making sense of raw data, and choices must feel final):
 All defined at the top of the `<script>` in `pricing-game/index.html`:
 - `A`, `B` — demand intercept and slope
 - `NOISE_SD` — noise per shop
-- `COST` — unit variable cost
+- `COST` — starting unit cost; `ROUND_COST` — unit cost in each game round
 - `HIST_P` — the historical prices shown at the start (max 3: seeds 0–2 are
   reserved for history, game rounds use seeds 3–7)
 - `ROUNDS`, `SHOPS` — number of rounds and shops
