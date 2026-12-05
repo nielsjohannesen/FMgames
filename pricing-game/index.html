@@ -113,6 +113,8 @@ tr.sep td { border-top: 2px solid var(--border); }
 tr.latest td { background: #eff6ff; }
 th.shop, td.shop { color: #555; }
 table.no-shops .shop { display: none; }
+.info-grid.n3 { grid-template-columns: repeat(3, 1fr); }
+.m-price { display: none; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red);   font-weight: 700; }
 .zer { color: var(--muted); font-weight: 600; }
@@ -191,6 +193,14 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
   .container { padding: 1rem 0.6rem 2.5rem; }
   .card { padding: 1rem; }
   .info-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .info-grid.n3 { grid-template-columns: repeat(3, 1fr); }
+  /* units-only table on phones: price moves into the first column, which stays put while shops scroll */
+  table.units-only th, table.units-only td { padding: 0.4rem 0.45rem; }
+  table.units-only .m-price { display: inline; font-weight: 600; color: #1a1a1a; }
+  table.units-only :is(td, th):nth-child(2) { display: none; }
+  table.units-only :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--border); }
+  table.units-only th:first-child { background: #f0f0eb; }
+  table.units-only tr.latest td:first-child { background: #eff6ff; }
   .info-box { padding: 0.6rem; }
   .info-box .val { font-size: 1.15rem; }
   .price-entry .field { flex: 1; }
@@ -225,6 +235,10 @@ const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 // start again under another group's number. Codes are computed from the
 // group number; change CODE_SALT to issue a completely new set of codes.
 // The professor's printable list is made with the same function (see CLAUDE.md).
+// Minimal information mode: students see ONLY the units sold in each shop.
+// Set to true to also show totals, revenue, profit and the end-of-game summary.
+const SHOW_FINANCIALS = false;
+
 const REQUIRE_CODES = false;   // set to true to require group codes (off while the game is being tuned)
 const CODE_SALT     = 'FM-pricing-2026';
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
@@ -275,7 +289,7 @@ function makeRow(type, label, price, sales) {
 // ── State ────────────────────────────────────────────────────────────────────
 // Saved: group, prices.  There is deliberately no way to restart from the page.  Everything else is recomputed from the seed.
 let S = { screen: 'start', group: null, prices: [], err: null, pending: null,
-          flash: null, showShops: window.innerWidth > 760 };
+          flash: null, showShops: !SHOW_FINANCIALS || window.innerWidth > 760 };
 
 const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p)));
 const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p)));
@@ -318,8 +332,9 @@ function commitPrice(p) {
   S.pending = null;
   S.prices.push(p);
   const r = rounds()[S.prices.length - 1];
-  S.flash = `Round ${S.prices.length}: at ${price$(p)} your shops sold ${n0(r.total)} units ` +
-            `for a profit of ${$(r.profit)}.`;
+  S.flash = SHOW_FINANCIALS
+    ? `Round ${S.prices.length}: at ${price$(p)} your shops sold ${n0(r.total)} units for a profit of ${$(r.profit)}.`
+    : `Round ${S.prices.length}: your price of ${price$(p)} has been recorded. Sales per shop are in the table below.`;
   if (S.prices.length >= ROUNDS) S.screen = 'end';
   save(); render();
 }
@@ -327,12 +342,12 @@ function commitPrice(p) {
 // ── Table ────────────────────────────────────────────────────────────────────
 function tableRow(r, cls = '') {
   return `<tr class="${cls}">
-    <td>${r.label}</td>
+    <td>${r.label}<span class="m-price"> · ${price$(r.price)}</span></td>
     <td>${price$(r.price)}</td>
     ${r.sales.map(s => `<td class="shop">${n0(s)}</td>`).join('')}
-    <td><strong>${n0(r.total)}</strong></td>
+    ${SHOW_FINANCIALS ? `<td><strong>${n0(r.total)}</strong></td>
     <td class="rev">${$(r.revenue)}</td>
-    <td class="${pc(r.profit)}">${$(r.profit)}</td>
+    <td class="${pc(r.profit)}">${$(r.profit)}</td>` : ''}
   </tr>`;
 }
 
@@ -342,17 +357,25 @@ function dataTable(h, rs, highlightLast) {
     ...h.map(r => tableRow(r)),
     ...rs.map((r, i) => tableRow(r, [i === 0 ? 'sep' : '', highlightLast && i === rs.length - 1 ? 'latest' : ''].join(' ')))
   ].join('');
-  return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'}">
-    <thead><tr><th></th><th>Price</th>${shopTH}<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th></tr></thead>
+  const finTH = SHOW_FINANCIALS ? '<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th>' : '';
+  return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'} ${SHOW_FINANCIALS ? '' : 'units-only'}">
+    <thead><tr><th></th><th>Price</th>${shopTH}${finTH}</tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
 
 function shopToggle() {
+  if (!SHOW_FINANCIALS) return '';   // shop columns are the only data, so always shown
   return `<label class="toggle"><input type="checkbox" id="shopTgl" ${S.showShops ? 'checked' : ''}> Show sales per shop</label>`;
 }
 
 // ── Copy to clipboard (TSV for Excel) ────────────────────────────────────────
+function unitsTSV() {
+  const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i + 1}`).join('\t');
+  return [`Group\tType\tPrice\t${shopH}`, ...[...hist(), ...rounds()].map(r =>
+    `${S.group}\t${r.label}\t${r.price}\t${r.sales.join('\t')}`)].join('\n');
+}
+
 function fullTSV() {
   const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i + 1}`).join('\t');
   const hdr   = `Group\tType\tPrice\t${shopH}\tTotal Units\tRevenue\tProfit`;
@@ -394,8 +417,8 @@ function attachCopy(id, fn) {
 function copyStrip(prompt) {
   return `<div class="copy-strip">
     <p>${prompt}</p>
-    ${copyBtn('cpFull', 'Copy all data')}
-    ${copyBtn('cpSum', 'Copy summary (for professor)')}
+    ${SHOW_FINANCIALS ? copyBtn('cpFull', 'Copy all data') + copyBtn('cpSum', 'Copy summary (for professor)')
+                      : copyBtn('cpUnits', 'Copy data')}
   </div>`;
 }
 
@@ -442,7 +465,7 @@ function header(status) {
 }
 
 function infoGrid(boxes) {
-  return `<div class="info-grid">${boxes.map(([l, v, c = '']) =>
+  return `<div class="info-grid n${boxes.length}">${boxes.map(([l, v, c = '']) =>
     `<div class="info-box"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`).join('')}</div>`;
 }
 
@@ -487,7 +510,7 @@ function renderGame() {
   return `${header('')}
   <div class="container">
     ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(COST)], ['Round', `${c} / ${ROUNDS}`],
-                ['Total profit', $(totProfit), pc(totProfit)]])}
+                ...(SHOW_FINANCIALS ? [['Total profit', $(totProfit), pc(totProfit)]] : [])])}
     ${flash}${priceCard}${howCard}${dataCard}
   </div>`;
 }
@@ -500,9 +523,11 @@ function renderEnd() {
   return `${header(' — complete')}
   <div class="container">
     ${S.flash ? `<div class="alert alert-info">${S.flash}</div>` : ''}
-    <div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send the <em>summary</em> to your professor.</div>
-    ${infoGrid([['Group', '#' + S.group], ['Total profit', $(totProfit), pc(totProfit)],
-                ['Best price', price$(best.price)], ['Best round profit', $(best.profit), pc(best.profit)]])}
+    ${SHOW_FINANCIALS
+      ? `<div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send the <em>summary</em> to your professor.</div>
+         ${infoGrid([['Group', '#' + S.group], ['Total profit', $(totProfit), pc(totProfit)],
+                     ['Best price', price$(best.price)], ['Best round profit', $(best.profit), pc(best.profit)]])}`
+      : `<div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send it to your professor.</div>`}
     <div class="card">
       <div class="card-head"><div class="card-title">Full results — all rounds</div>${shopToggle()}</div>
       ${dataTable(h, rs, false)}
@@ -541,6 +566,7 @@ function render() {
 
   attachCopy('cpFull', fullTSV);
   attachCopy('cpSum',  summaryTSV);
+  attachCopy('cpUnits', unitsTSV);
 
   // keep focus where the user types (skip on touch devices to avoid popping the keyboard)
   if (S.screen === 'game' && S.pending === null && !('ontouchstart' in window)) {
