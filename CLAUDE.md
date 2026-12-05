@@ -29,6 +29,8 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 
 ### Mechanics
 - Groups enter a group number (1–999) AND a 4-character group code at the start.
+  Codes are switched OFF for now (`REQUIRE_CODES = false`) while the game is
+  being tuned; set it to `true` before using the game in class.
   Codes come from `groupCode(g)` (hash of `CODE_SALT` + group); change
   `CODE_SALT` to issue a new set. The professor gets printable slips from
   `node tools/make-pricing-codes.js <groups> <folder>` (uses the page's own

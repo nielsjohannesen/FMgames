@@ -225,6 +225,7 @@ const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 // start again under another group's number. Codes are computed from the
 // group number; change CODE_SALT to issue a completely new set of codes.
 // The professor's printable list is made with the same function (see CLAUDE.md).
+const REQUIRE_CODES = false;   // set to true to require group codes (off while the game is being tuned)
 const CODE_SALT     = 'FM-pricing-2026';
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
 function groupCode(g) {
@@ -421,10 +422,10 @@ function renderStart() {
     </div>
     <div class="card">
       <div class="card-title">Start</div>
-      <p style="font-size:.9rem;color:#444;">Enter the group number and code you received from your instructor.</p>
+      <p style="font-size:.9rem;color:#444;">${REQUIRE_CODES ? 'Enter the group number and code you received from your instructor.' : 'Enter your group number.'}</p>
       <div class="row">
         <input type="number" id="gIn" placeholder="Group number" min="1" max="999" inputmode="numeric" aria-label="Group number" autofocus>
-        <input type="text" id="cIn" placeholder="Code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Group code">
+        ${REQUIRE_CODES ? '<input type="text" id="cIn" placeholder="Code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Group code">' : ''}
         <button class="btn" id="startBtn">Start →</button>
       </div>
       <div class="err" id="gErr"></div>
@@ -522,11 +523,11 @@ function render() {
   // Start screen
   const go = () => {
     const v = Number(document.getElementById('gIn').value);
-    const code = document.getElementById('cIn').value.trim().toUpperCase();
     const err = msg => { document.getElementById('gErr').textContent = msg; };
     if (!Number.isInteger(v) || v < 1 || v > 999) return err('Please enter a valid group number (1–999).');
-    if (!code) return err('Please enter your group code.');
-    if (code !== groupCode(v)) return err(`That code does not match group ${v}. Check the slip from your instructor.`);
+    const code = REQUIRE_CODES ? document.getElementById('cIn').value.trim().toUpperCase() : '';
+    if (REQUIRE_CODES && !code) return err('Please enter your group code.');
+    if (REQUIRE_CODES && code !== groupCode(v)) return err(`That code does not match group ${v}. Check the slip from your instructor.`);
     startGame(v);
   };
   on('startBtn', 'click', go); enter('gIn', go); enter('cIn', go);
