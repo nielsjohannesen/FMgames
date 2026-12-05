@@ -212,7 +212,7 @@ const NOISE_SD  = 40;    // noise = standard normal draw × NOISE_SD, per shop p
 const COST      = 6;     // variable cost per unit ($)
 const SHOPS     = 10;
 const ROUNDS    = 5;
-const HIST_P    = [7, 9, 11];     // historical prices shown at the start
+const HIST_P    = [7, 9];         // historical prices shown at the start (up to 3)
 const MAX_PRICE = 500;            // highest price students may enter
 
 // Optimal price = (A/B + COST) / 2 = (20 + 6) / 2 = 13
@@ -405,7 +405,7 @@ function howToPlay() {
     <li>Sales at each shop depend on the price you set, plus some random variation from shop to shop and round to round.</li>
     <li>Every unit costs you <strong>${$(COST)}</strong>, so
       <span class="formula">profit = (price − ${$(COST)}) × units sold</span>.</li>
-    <li>You start with sales data from three earlier prices (${HIST_P.map(p => price$(p)).join(', ')}).
+    <li>You start with sales data from ${['one', 'two', 'three'][HIST_P.length - 1]} earlier prices (${HIST_P.map(p => price$(p)).join(' and ')}).
       Use it, and the results of each round, to work out which price earns the most profit.</li>
     <li>You have <strong>${ROUNDS} rounds</strong>. Your score is your total profit across all rounds.</li>
   </ol></div>`;

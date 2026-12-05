@@ -34,7 +34,7 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   `node tools/make-pricing-codes.js <groups> <folder>` (uses the page's own
   function, so slips always match). Codes stop a group restarting under
   another group's number; they are not real security (the salt is public JS)
-- They see historical sales data at 3 pre-set prices ($7, $9, $11)
+- They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
 - At the end they can copy their results as tab-separated data (pastes into Excel):
   full detail, or a summary for the professor. The TSV format is unchanged from
@@ -63,7 +63,8 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
 - `A`, `B` — demand intercept and slope
 - `NOISE_SD` — noise per shop
 - `COST` — unit variable cost
-- `HIST_P` — the three historical prices shown at the start
+- `HIST_P` — the historical prices shown at the start (max 3: seeds 0–2 are
+  reserved for history, game rounds use seeds 3–7)
 - `ROUNDS`, `SHOPS` — number of rounds and shops
 
 ### Code structure
@@ -80,7 +81,6 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
 - Polish the pricing game:
   - Calibrate demand parameters once the professor decides on target price range
   - Tweak student-facing instructions (first draft done: "How it works" list)
-  - Historical prices $7/$9/$11 were chosen by Claude — confirm with professor
   - Discourage restarts: group codes done. A group can still replay under its
     OWN number in a private window / other device — next step discussed:
     log every submission to a Google Sheet so the professor sees all attempts
