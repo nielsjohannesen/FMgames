@@ -1,0 +1,87 @@
+/**
+ * Firms & Markets — Pricing Game results collector.
+ *
+ * Paste this whole file into Extensions → Apps Script of a Google Sheet,
+ * then deploy it as a web app (see tools/pricing-sheet-setup.md).
+ *
+ *  - The game sends one row per submitted round (POST).
+ *  - The scoreboard reads all rows back (GET).
+ *
+ * Rows go into a tab called "Submissions", created automatically.
+ * To start afresh for a new class you can delete the rows below the header
+ * (the scoreboard also has a "today only" filter, so this is optional).
+ */
+
+const SHEET_NAME = 'Submissions';
+const SHOPS = 10;
+const HEADER = ['Received', 'Group', 'Round', 'Price', 'Unit cost']
+  .concat(Array.from({ length: SHOPS }, (_, i) => 'Shop ' + (i + 1)))
+  .concat(['Browser session', 'Submission ID']);
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);   // several groups may submit at the same moment
+  try {
+    const d = JSON.parse(e.postData.contents);
+    const err = check_(d);
+    if (err) return json_({ ok: false, error: err });
+    const sheet = sheet_();
+    // Ignore an exact repeat of a submission that was already stored (retries)
+    const last = sheet.getLastRow();
+    if (last > 1) {
+      const ids = sheet.getRange(2, HEADER.length, last - 1, 1).getValues().flat();
+      if (ids.indexOf(d.id) !== -1) return json_({ ok: true, duplicate: true });
+    }
+    sheet.appendRow([new Date(), d.group, d.round, d.price, d.cost].concat(d.sales).concat([d.session, d.id]));
+    return json_({ ok: true });
+  } catch (x) {
+    return json_({ ok: false, error: String(x) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doGet() {
+  const sheet = sheet_();
+  const last = sheet.getLastRow();
+  const values = last > 1 ? sheet.getRange(2, 1, last - 1, HEADER.length).getValues() : [];
+  const rows = values.map(function (v) {
+    return {
+      received: v[0] instanceof Date ? v[0].toISOString() : String(v[0]),
+      group: Number(v[1]), round: Number(v[2]), price: Number(v[3]), cost: Number(v[4]),
+      sales: v.slice(5, 5 + SHOPS).map(Number),
+      session: String(v[5 + SHOPS]), id: String(v[6 + SHOPS])
+    };
+  });
+  return json_({ ok: true, rows: rows });
+}
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function check_(d) {
+  if (!d || d.game !== 'pricing') return 'unknown game';
+  if (!isInt_(d.group, 1, 999)) return 'bad group';
+  if (!isInt_(d.round, 1, 20)) return 'bad round';
+  if (typeof d.price !== 'number' || !(d.price > 0 && d.price <= 1000)) return 'bad price';
+  if (typeof d.cost !== 'number' || !(d.cost >= 0 && d.cost <= 1000)) return 'bad cost';
+  if (!Array.isArray(d.sales) || d.sales.length !== SHOPS || !d.sales.every(function (q) { return isInt_(q, 0, 100000); })) return 'bad sales';
+  if (typeof d.session !== 'string' || d.session.length > 40) return 'bad session';
+  if (typeof d.id !== 'string' || d.id.length > 60) return 'bad id';
+  return '';
+}
+function isInt_(x, lo, hi) { return typeof x === 'number' && Math.floor(x) === x && x >= lo && x <= hi; }
+
+function sheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(HEADER);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, HEADER.length).setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}

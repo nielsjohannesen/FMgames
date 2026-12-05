@@ -218,20 +218,14 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
 </head>
 <body>
 <div id="app"></div>
+<script src="model.js"></script>
 <script>
-// ── Parameters (calibrate here) ──────────────────────────────────────────────
-const A         = 400;   // demand intercept  (Q = A - B*P + noise)
-const B         = 20;    // demand slope
-const NOISE_SD  = 40;    // noise = standard normal draw × NOISE_SD, per shop per round
-const COST      = 6;     // unit cost at the start (also used for the historical data)
-const ROUND_COST = [6, 6, 6, 10, 0];   // unit cost in game rounds 1–5 (cost shock in rounds 4 and 5)
-const SHOPS     = 10;
-const ROUNDS    = 5;
-const HIST_P    = [7, 9];         // historical prices shown at the start (up to 3)
+// Demand model, costs, rounds and SHEET_URL live in model.js (shared with scoreboard.html).
 const MAX_PRICE = 500;            // highest price students may enter
 
-// Optimal price = (A/B + cost) / 2:  cost 6 → $13,  cost 10 → $15,  cost 0 → $10
-// Optimal Q per shop ≈ 140,  profit per shop ≈ $980 per round
+// Minimal information mode: students see ONLY prices, unit costs and units sold per shop.
+// Set to true to also show totals, revenue, profit and the end-of-game summary.
+const SHOW_FINANCIALS = false;
 
 const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 
@@ -240,10 +234,6 @@ const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 // start again under another group's number. Codes are computed from the
 // group number; change CODE_SALT to issue a completely new set of codes.
 // The professor's printable list is made with the same function (see CLAUDE.md).
-// Minimal information mode: students see ONLY the units sold in each shop.
-// Set to true to also show totals, revenue, profit and the end-of-game summary.
-const SHOW_FINANCIALS = false;
-
 const REQUIRE_CODES = false;   // set to true to require group codes (off while the game is being tuned)
 const CODE_SALT     = 'FM-pricing-2026';
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
@@ -255,37 +245,12 @@ function groupCode(g) {
   return c;
 }
 
-// ── Seeded PRNG ──────────────────────────────────────────────────────────────
-function rng32(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), s | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function normal(rng) {   // Box-Muller
-  let u; do { u = rng(); } while (u === 0);
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
-}
-
-// roundIdx 0,1,2 = historical;  3–7 = game rounds 1–5
-function simulate(group, roundIdx, price) {
-  return Array.from({ length: SHOPS }, (_, shop) => {
-    const r = rng32((group * 100 + roundIdx) * 1000 + shop + 1);
-    return Math.max(0, Math.ceil(A - B * price + normal(r) * NOISE_SD));   // rounded up
-  });
-}
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const sum   = a => a.reduce((x, y) => x + y, 0);
 const $     = n => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
 const price$ = p => '$' + (Number.isInteger(p) ? p : p.toFixed(2));
 const n0    = n => Math.round(n).toLocaleString('en-US');
 const pc    = p => p > 0 ? 'pos' : p < 0 ? 'neg' : 'zer';
-
-const costIn = round => ROUND_COST[round - 1] ?? COST;   // unit cost in game round 1..ROUNDS
 
 function makeRow(type, label, price, sales, cost) {
   const total = sum(sales);
@@ -294,8 +259,9 @@ function makeRow(type, label, price, sales, cost) {
 }
 
 // ── State ────────────────────────────────────────────────────────────────────
-// Saved: group, prices.  There is deliberately no way to restart from the page.  Everything else is recomputed from the seed.
-let S = { screen: 'start', group: null, prices: [], err: null, pending: null,
+// Saved: group, prices, session.  There is deliberately no way to restart from the page.
+// Everything else is recomputed from the seed.
+let S = { screen: 'start', group: null, prices: [], session: null, err: null, pending: null,
           flash: null, showShops: !SHOW_FINANCIALS || window.innerWidth > 760 };
 
 const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p), COST));
@@ -305,7 +271,7 @@ const cur    = () => S.prices.length + 1;
 function save() {
   try {
     if (S.screen === 'start') localStorage.removeItem(STORE_KEY);
-    else localStorage.setItem(STORE_KEY, JSON.stringify({ screen: S.screen, group: S.group, prices: S.prices }));
+    else localStorage.setItem(STORE_KEY, JSON.stringify({ screen: S.screen, group: S.group, prices: S.prices, session: S.session }));
   } catch (e) { /* storage unavailable — game still works */ }
 }
 function load() {
@@ -315,13 +281,60 @@ function load() {
       S.screen = d.prices.length >= ROUNDS ? 'end' : 'game';
       S.group = d.group;
       S.prices = d.prices.filter(p => typeof p === 'number' && p > 0);
+      S.session = typeof d.session === 'string' ? d.session : newSession();
     }
   } catch (e) { /* ignore */ }
 }
 
+// ── Sending results to the professor's Google Sheet ───────────────────────────
+// Each submitted round is put in an outbox (kept in localStorage) and sent to
+// SHEET_URL. Anything that fails to send (e.g. wifi drops) is retried later.
+// A "session" is one play-through in one browser, so the professor can spot
+// a group that played more than once.
+const OUTBOX_KEY = 'fmgames-pricing-outbox';
+
+function newSession() {
+  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).slice(0, 13);
+}
+function readOutbox() {
+  try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { return []; }
+}
+function writeOutbox(items) {
+  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(items)); } catch (e) { /* ignore */ }
+}
+
+function report(round) {
+  if (!SHEET_URL) return;
+  const r = rounds()[round - 1];
+  writeOutbox([...readOutbox(), {
+    game: 'pricing', id: `${S.session}-${round}`, session: S.session,
+    group: S.group, round, price: r.price, cost: r.cost, sales: r.sales, sentAt: new Date().toISOString()
+  }]);
+  flushOutbox();
+}
+
+let flushing = false;
+async function flushOutbox() {
+  if (!SHEET_URL || flushing) return;
+  flushing = true;
+  try {
+    for (const item of readOutbox()) {
+      const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify(item) });   // text/plain: no CORS preflight
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || 'not stored');
+      writeOutbox(readOutbox().filter(x => x.id !== item.id));
+    }
+  } catch (e) { /* offline or sheet unavailable: keep in outbox, retry later */ }
+  finally { flushing = false; }
+}
+if (SHEET_URL) {
+  setInterval(() => { if (readOutbox().length) flushOutbox(); }, 15000);
+  window.addEventListener('online', flushOutbox);
+}
+
 // ── Actions ──────────────────────────────────────────────────────────────────
 function startGame(g) {
-  Object.assign(S, { screen: 'game', group: g, prices: [], err: null, pending: null, flash: null });
+  Object.assign(S, { screen: 'game', group: g, prices: [], session: newSession(), err: null, pending: null, flash: null });
   save(); render();
 }
 
@@ -344,6 +357,7 @@ function commitPrice(p) {
     : `Round ${S.prices.length}: your price of ${price$(p)} has been recorded. Sales per shop are in the table below.`;
   if (S.prices.length >= ROUNDS) S.screen = 'end';
   save(); render();
+  report(S.prices.length);
 }
 
 // ── Table ────────────────────────────────────────────────────────────────────
@@ -461,7 +475,7 @@ function renderStart() {
         <button class="btn" id="startBtn">Start →</button>
       </div>
       <div class="err" id="gErr"></div>
-      <p class="note">You play the game once, and your choices cannot be undone.</p>
+      <p class="note">${SHEET_URL ? 'Each price you submit is sent to your instructor. ' : ''}You play the game once, and your choices cannot be undone.</p>
     </div>
   </div>`;
 }
@@ -589,6 +603,7 @@ function render() {
 
 load();
 render();
+flushOutbox();
 </script>
 </body>
 </html>

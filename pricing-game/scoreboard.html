@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Scoreboard — Pricing Game</title>
+<style>
+:root {
+  --navy:  #1a2744;
+  --blue:  #2563eb;
+  --red:   #dc2626;
+  --amber: #b45309;
+  --bg:    #f5f5f0;
+  --card:  #ffffff;
+  --border:#e2e2dc;
+  --muted: #6b7280;
+  --bar:   #2563eb;
+  --bar-neg: #dc2626;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; }
+header { background: var(--navy); color: #fff; padding: 0.9rem 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+header h1 { font-size: 1.15rem; font-weight: 600; }
+.status { font-size: 0.85rem; opacity: 0.8; display: flex; align-items: center; gap: 0.45rem; }
+.status .led { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+.status.err .led { background: #f87171; }
+.status.demo .led { background: #fbbf24; }
+.container { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+
+.controls { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
+.seg button { border: none; background: none; padding: 0.55rem 0.9rem; font-size: 0.95rem; cursor: pointer; color: #333; border-right: 1px solid var(--border); }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--navy); color: #fff; }
+.seg-label { font-size: 0.85rem; color: var(--muted); margin-right: 0.5rem; }
+.check { font-size: 0.9rem; color: #333; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem 1.75rem; }
+.title { font-size: 1.5rem; font-weight: 700; color: var(--navy); }
+.sub { font-size: 1rem; color: var(--muted); margin: 0.3rem 0 1.4rem; }
+.sub strong { color: #1a1a1a; }
+
+.board { position: relative; }
+.row { display: grid; grid-template-columns: 2.4rem 11rem 1fr; align-items: center; gap: 0.75rem; padding: 0.3rem 0; border-radius: 6px; }
+.row:hover { background: #f7f7f2; }
+.rank { font-size: 1rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.name { font-size: 1.15rem; font-weight: 600; color: var(--navy); white-space: nowrap; }
+.flag { display: inline-block; font-size: 0.7rem; font-weight: 700; color: var(--amber); background: #fffbeb; border: 1px solid #fcd34d; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.35rem; vertical-align: 2px; }
+.track { position: relative; height: 2.1rem; }
+.bar { position: absolute; top: 0.25rem; height: 1.6rem; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; }
+.bar.neg { background: var(--bar-neg); border-radius: 4px 0 0 4px; }
+.val { position: absolute; top: 0.45rem; font-size: 1.05rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: #1a1a1a; }
+.zero { position: absolute; top: 0; bottom: 0; width: 1px; background: #9ca3af; }
+.prices { grid-column: 3; font-size: 0.85rem; color: var(--muted); margin: -0.2rem 0 0.25rem; font-variant-numeric: tabular-nums; }
+.empty { color: var(--muted); font-size: 1rem; padding: 2rem 0; text-align: center; }
+.waiting { margin-top: 1.25rem; font-size: 0.95rem; color: var(--muted); }
+.notes { margin-top: 1rem; font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+.notes .warn { color: var(--amber); }
+.setup { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; font-size: 0.95rem; line-height: 1.5; }
+.setup a { color: inherit; }
+
+.tip { position: absolute; z-index: 5; pointer-events: none; background: #1a1a1a; color: #fff; font-size: 0.85rem; line-height: 1.5; padding: 0.55rem 0.7rem; border-radius: 6px; white-space: nowrap; display: none; font-variant-numeric: tabular-nums; }
+.tip table { border-collapse: collapse; }
+.tip td { padding: 0 0.5rem 0 0; }
+.tip td.r { text-align: right; }
+
+@media (max-width: 640px) {
+  header { padding: 0.75rem 1rem; }
+  .card { padding: 1rem; }
+  .row { grid-template-columns: 1.6rem 7rem 1fr; gap: 0.4rem; }
+  .flag .long { display: none; }
+  .seg button { padding: 0.5rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+  .val { font-size: 0.95rem; }
+  .name { font-size: 1rem; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pricing Game — Scoreboard</h1>
+  <div class="status" id="status"><span class="led"></span><span id="statusText">Connecting…</span></div>
+</header>
+<div class="container">
+  <div id="setup"></div>
+  <div class="controls">
+    <div><span class="seg-label">Profit after</span><span class="seg" id="roundSeg"></span></div>
+    <label class="check"><input type="checkbox" id="showPrices"> Show prices</label>
+    <label class="check"><input type="checkbox" id="todayOnly" checked> Today only</label>
+  </div>
+  <div class="card">
+    <div class="title" id="title"></div>
+    <div class="sub" id="sub"></div>
+    <div class="board" id="board"></div>
+    <div class="waiting" id="waiting"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</div>
+<script src="model.js"></script>
+<script>
+// Professor's live scoreboard. Reads every submitted round from the Google Sheet
+// (SHEET_URL in model.js), recomputes each group's sales from its prices with the
+// same model as the game, and ranks groups by accumulated profit.
+// Open with ?demo to preview with made-up data.
+
+const REFRESH_MS = 10000;
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+const V = { round: null, roundChosen: false, showPrices: false, todayOnly: true, rows: [], loadedAt: null, error: null };
+
+const sum = a => a.reduce((x, y) => x + y, 0);
+const money = n => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
+const price$ = p => '$' + (Number.isInteger(p) ? p : p.toFixed(2));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// ── Data ─────────────────────────────────────────────────────────────────────
+async function load() {
+  if (DEMO) { V.rows = demoRows(); V.loadedAt = new Date(); V.error = null; return; }
+  if (!SHEET_URL) { V.error = 'setup'; return; }
+  try {
+    const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'bad response');
+    V.rows = out.rows; V.loadedAt = new Date(); V.error = null;
+  } catch (e) { V.error = String(e.message || e); }
+}
+
+// One entry per group, built from its FIRST play-through (browser session).
+function groups() {
+  const today = new Date().toDateString();
+  const seen = new Set();
+  const rows = V.rows
+    .filter(r => !V.todayOnly || new Date(r.received).toDateString() === today)
+    .filter(r => Number.isInteger(r.group) && Number.isInteger(r.round) && r.round >= 1 && r.round <= ROUNDS && r.price > 0)
+    .filter(r => !seen.has(r.id) && seen.add(r.id))
+    .sort((a, b) => new Date(a.received) - new Date(b.received));
+
+  const byGroup = new Map();
+  for (const r of rows) {
+    if (!byGroup.has(r.group)) byGroup.set(r.group, { group: r.group, sessions: [], rounds: {}, mismatch: false });
+    const g = byGroup.get(r.group);
+    if (!g.sessions.includes(r.session)) g.sessions.push(r.session);
+    if (r.session !== g.sessions[0] || g.rounds[r.round]) continue;   // only the first play-through counts
+    const sales = simulate(r.group, r.round + 2, r.price);            // recompute: trust prices, not reported numbers
+    if (Array.isArray(r.sales) && r.sales.join() !== sales.join()) g.mismatch = true;
+    const cost = costIn(r.round);
+    g.rounds[r.round] = { price: r.price, cost, units: sum(sales), profit: (r.price - cost) * sum(sales) };
+  }
+  for (const g of byGroup.values()) {
+    g.done = 0; while (g.rounds[g.done + 1]) g.done++;                 // rounds completed in a row
+  }
+  return [...byGroup.values()];
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function render() {
+  const gs = groups();
+  const maxDone = Math.max(0, ...gs.map(g => g.done));
+
+  // Default view: the latest round at least half of the groups have completed
+  if (!V.roundChosen) {
+    let k = 1;
+    for (let r = 1; r <= ROUNDS; r++) if (gs.filter(g => g.done >= r).length * 2 >= gs.length && gs.length) k = r;
+    V.round = k;
+  }
+  const k = V.round;
+
+  document.getElementById('roundSeg').innerHTML = Array.from({ length: ROUNDS }, (_, i) =>
+    `<button data-r="${i + 1}" class="${i + 1 === k ? 'on' : ''}">Round ${i + 1}</button>`).join('');
+  document.querySelectorAll('#roundSeg button').forEach(b => b.onclick = () => { V.round = +b.dataset.r; V.roundChosen = true; render(); });
+
+  // Status line
+  const st = document.getElementById('status'), stT = document.getElementById('statusText');
+  st.className = 'status' + (DEMO ? ' demo' : V.error ? ' err' : '');
+  stT.textContent = DEMO ? 'Demo data' : V.error === 'setup' ? 'Not connected' :
+    V.error ? `Connection problem — retrying (${V.error})` :
+    V.loadedAt ? `Live · updated ${V.loadedAt.toLocaleTimeString()}` : 'Connecting…';
+
+  document.getElementById('setup').innerHTML = V.error === 'setup' ? `<div class="setup">
+    <strong>The scoreboard is not connected to a Google Sheet yet.</strong><br>
+    Follow the setup steps, then put the web-app address in <code>SHEET_URL</code> in <code>model.js</code>.
+    Meanwhile you can <a href="?demo">preview the scoreboard with demo data</a>.</div>` : '';
+
+  // Ranking after round k
+  const ready = gs.filter(g => g.done >= k).map(g => ({
+    ...g, total: sum(Array.from({ length: k }, (_, i) => g.rounds[i + 1].profit))
+  })).sort((a, b) => b.total - a.total || a.group - b.group);
+  const notYet = gs.filter(g => g.done < k).sort((a, b) => a.group - b.group);
+
+  document.getElementById('title').textContent = `Accumulated profit after round ${k}`;
+  document.getElementById('sub').innerHTML = gs.length
+    ? `<strong>${ready.length} of ${gs.length}</strong> groups have completed round ${k}` +
+      (k > 1 ? ` · rounds 1–${k}` : '')
+    : '';
+
+  const board = document.getElementById('board');
+  if (!ready.length) {
+    board.innerHTML = `<div class="empty">${gs.length ? `No group has completed round ${k} yet.` : 'Waiting for the first results…'}</div>`;
+  } else {
+    const lo = Math.min(0, ...ready.map(g => g.total)), hi = Math.max(0, ...ready.map(g => g.total));
+    const span = (hi - lo) || 1;
+    const pos = v => (v - lo) / span * 100;   // % across the track
+    const trackW = Math.max(120, board.clientWidth - (window.innerWidth < 640 ? 140 : 230));
+    const labelRoom = Math.min(45, 100 * 92 / trackW);   // % of the track kept free for the value label (~92px)
+    const scale = v => pos(v) * (100 - labelRoom * (lo < 0 ? 2 : 1)) / 100 + (lo < 0 ? labelRoom : 0);
+    const z = scale(0);
+
+    let rank = 0, prev = null;
+    board.innerHTML = ready.map((g, i) => {
+      if (g.total !== prev) rank = i + 1; prev = g.total;
+      const x = scale(g.total);
+      const bar = g.total >= 0
+        ? `<div class="bar" style="left:${z}%;width:${x - z}%"></div><div class="val" style="left:calc(${x}% + 0.5rem)">${money(g.total)}</div>`
+        : `<div class="bar neg" style="left:${x}%;width:${z - x}%"></div><div class="val" style="right:calc(${100 - x}% + 0.5rem)">${money(g.total)}</div>`;
+      const flag = g.sessions.length > 1 ? `<span class="flag" title="This group started the game ${g.sessions.length} times. The score uses the first attempt."><span class="long">played </span>${g.sessions.length}×</span>` : '';
+      const prices = V.showPrices ? `<div class="prices">Prices: ${Array.from({ length: k }, (_, i) => price$(g.rounds[i + 1].price)).join(' · ')}</div>` : '';
+      return `<div class="row" data-g="${g.group}">
+        <div class="rank">${rank}</div>
+        <div class="name">Group ${g.group}${flag}</div>
+        <div class="track">${lo < 0 ? `<div class="zero" style="left:${z}%"></div>` : ''}${bar}</div>
+        ${prices}
+      </div>`;
+    }).join('') + '<div class="tip" id="tip"></div>';
+    wireTips(ready, k);
+  }
+
+  document.getElementById('waiting').textContent = notYet.length
+    ? `Still playing: ${notYet.map(g => `Group ${g.group} (round ${g.done + 1})`).join(', ')}` : '';
+
+  const multi = gs.filter(g => g.sessions.length > 1).length, mism = gs.filter(g => g.mismatch).length;
+  document.getElementById('notes').innerHTML = [
+    multi ? `<span class="warn">${multi} group${multi > 1 ? 's' : ''} started the game more than once</span> (marked “played 2×” etc.). Scores use each group's first attempt.` : '',
+    mism ? `<span class="warn">${mism} group${mism > 1 ? 's' : ''} sent sales figures that differ from the model</span> — scores use the model's figures for the prices they entered. This can happen if the game's settings were changed after they played.` : '',
+  ].filter(Boolean).join('<br>');
+}
+
+function wireTips(ready, k) {
+  const tip = document.getElementById('tip'), board = document.getElementById('board');
+  board.querySelectorAll('.row').forEach(row => {
+    const g = ready.find(x => x.group === +row.dataset.g);
+    row.onmousemove = e => {
+      const rowsHtml = Array.from({ length: k }, (_, i) => {
+        const r = g.rounds[i + 1];
+        return `<tr><td>Round ${i + 1}</td><td class="r">${price$(r.price)}</td><td class="r">cost ${money(r.cost)}</td><td class="r">${r.units.toLocaleString('en-US')} units</td><td class="r">${money(r.profit)}</td></tr>`;
+      }).join('');
+      tip.innerHTML = `<strong>Group ${g.group}</strong> · total ${money(g.total)}<table>${rowsHtml}</table>`;
+      const br = board.getBoundingClientRect();
+      tip.style.display = 'block';
+      const left = Math.min(e.clientX - br.left + 14, br.width - tip.offsetWidth);
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = (e.clientY - br.top + 16) + 'px';
+    };
+    row.onmouseleave = () => { tip.style.display = 'none'; };
+  });
+}
+
+// ── Demo data ────────────────────────────────────────────────────────────────
+function demoRows() {
+  const r = rng32(12345), rows = [], start = new Date();
+  start.setHours(start.getHours() - 1);
+  const groups = Array.from({ length: 16 }, (_, i) => i + 1);
+  for (const g of groups) {
+    const done = g <= 13 ? 2 + (g % 4 === 0 ? 1 : 0) : 1;   // most groups finished round 2, a few are behind
+    let p = 9 + Math.floor(r() * 6);
+    const session = 'demo' + g;
+    for (let round = 1; round <= done; round++) {
+      p = Math.max(7, Math.round((p + (r() * 6 - 3)) * 2) / 2);
+      rows.push({ received: new Date(start.getTime() + (round * 8 + g) * 60000).toISOString(), group: g, round, price: p,
+                  cost: costIn(round), sales: simulate(g, round + 2, p), session, id: `${session}-${round}` });
+    }
+  }
+  // group 5 also tried again in another browser
+  rows.push({ received: new Date(start.getTime() + 40 * 60000).toISOString(), group: 5, round: 1, price: 13,
+              cost: 6, sales: simulate(5, 3, 13), session: 'demo5b', id: 'demo5b-1' });
+  return rows;
+}
+
+// ── Wiring ───────────────────────────────────────────────────────────────────
+document.getElementById('showPrices').onchange = e => { V.showPrices = e.target.checked; render(); };
+document.getElementById('todayOnly').onchange = e => { V.todayOnly = e.target.checked; render(); };
+
+let busy = false;
+async function tick() {
+  if (busy) return; busy = true;
+  try { await load(); render(); } finally { busy = false; }
+}
+tick();
+setInterval(tick, REFRESH_MS);
+</script>
+</body>
+</html>
