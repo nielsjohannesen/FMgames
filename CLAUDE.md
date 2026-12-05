@@ -5,12 +5,18 @@ A collection of interactive games for an MBA course on Firms & Markets,
 hosted on GitHub Pages at https://nielsjohannesen.github.io/FMgames/
 (served from the `main` branch, repository root).
 
-Plain static HTML/CSS/JS — no build step, no dependencies. Each game is a
-single self-contained `index.html`.
+Plain static HTML/CSS/JS — no build step, no dependencies. Each game lives in
+its own folder (`index.html`, plus shared files where needed).
 
 ## Repository structure
 - `index.html` — neutral placeholder page with NO links to games
 - `pricing-game/index.html` — the pricing game (migrated from `nielsjohannesen/first`)
+- `pricing-game/model.js` — demand model, costs, rounds and `SHEET_URL`; shared by
+  the game and the scoreboard so they can never disagree
+- `pricing-game/scoreboard.html` — professor's live scoreboard (unlinked URL;
+  `?demo` shows made-up data)
+- `tools/pricing-sheet.gs` — Google Apps Script the professor pastes into a Google
+  Sheet; `tools/pricing-sheet-setup.md` — step-by-step setup guide for the professor
 - Future games each get their own subfolder
 - `tools/make-pricing-codes.js` — makes the printable group-code slips
   (output is git-ignored; never commit the codes)
@@ -72,8 +78,30 @@ making sense of raw data, and choices must feel final):
 - Noise is seeded by (group number, round, shop) so results are reproducible:
   the same group entering the same prices always gets the same sales
 
+### Results logging and scoreboard
+- Each submitted round is POSTed (as text/plain JSON, no CORS preflight) to the
+  professor's Google Apps Script web app (`SHEET_URL` in `model.js`). Empty
+  `SHEET_URL` = logging off. Fields: game, id (`session-round`), session, group,
+  round, price, cost, sales[10], sentAt
+- The game keeps unsent rounds in a localStorage outbox
+  (`fmgames-pricing-outbox`) and retries every 15 s / when back online. The
+  script ignores repeated submission IDs and rejects malformed data
+- A "session" is one play-through in one browser; a new session per new game.
+  Two sessions for the same group = the group started again
+- Scoreboard reads all rows (GET) every 10 s; uses each group's FIRST session;
+  recomputes sales from group + price with `simulate()` (trusts prices, not
+  reported numbers); profit uses `costIn(round)`. Round selector "Profit after
+  round k" (defaults to the latest round at least half the groups finished),
+  "Show prices", "Today only" (default on), hover = round-by-round details
+- Professor plans a class break after round 2 to discuss strategies, with the
+  scoreboard on the projector
+- Not built yet (postponed by the professor, likely wanted later): a pause after
+  round 2 that holds groups until the professor opens round 3 from the scoreboard
+- Tested locally by running `tools/pricing-sheet.gs` in Node with a fake
+  SpreadsheetApp behind a local HTTP server
+
 ### Parameters to calibrate
-All defined at the top of the `<script>` in `pricing-game/index.html`:
+All defined in `pricing-game/model.js`:
 - `A`, `B` — demand intercept and slope
 - `NOISE_SD` — noise per shop
 - `COST` — starting unit cost; `ROUND_COST` — unit cost in each game round
@@ -84,8 +112,9 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
 ### Code structure
 - Top: CSS styling
 - Middle: HTML shell (`<div id="app">`)
-- Bottom: JavaScript — seeded PRNG, simulation, game state `S`, screen
-  renderers (`renderStart` / `renderGame` / `renderEnd`), copy-to-clipboard
+- `model.js` (loaded first): parameters, seeded PRNG, `simulate()`, `costIn()`
+- Inline script: display switches, group codes, game state `S`, results outbox,
+  screen renderers (`renderStart` / `renderGame` / `renderEnd`), copy-to-clipboard
 - State only stores the prices entered; all sales are recomputed from the seed.
   Don't change `simulate()` or the seed formula during a teaching term — that
   would change every group's results
@@ -94,14 +123,12 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
 - Polish the pricing game:
   - Calibrate demand parameters once the professor decides on target price range
   - Tweak student-facing instructions (first draft done: "How it works" list)
-  - Discourage restarts: group codes done. A group can still replay under its
-    OWN number in a private window / other device — next step discussed:
-    log every submission to a Google Sheet so the professor sees all attempts
-  - Central collection of all groups' results (currently none — see below)
+  - Results logging + scoreboard built and connected to the professor's Google
+    Sheet (`SHEET_URL` set, tested end to end on 2026-12-05 with a group-999 row).
+    This cloud environment ("FMgames") allows script.google.com and
+    script.googleusercontent.com so Claude can test against the sheet
+  - Pause after round 2 (see above) — postponed
   - Option to add fixed costs per shop per round
-  - Professor overview of all groups (needs a backend, e.g. Google Sheet via
-    Apps Script; today results only exist in each group's browser and reach
-    the professor only if students copy and send the summary)
 - New games (discussed with professor):
   - A market entry / Cournot competition game
   - A bargaining / negotiation game

@@ -1,0 +1,47 @@
+// Pricing game — shared model and settings.
+// Used by both the game (index.html) and the professor's scoreboard
+// (scoreboard.html), so the two can never disagree.
+
+// ── Where results are sent ───────────────────────────────────────────────────
+// The address of the professor's Google Sheet web app (see tools/pricing-sheet-setup.md).
+// Leave empty to switch logging off: the game then works exactly as before.
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxoDCrLJJ_wk3MnD2Muj4gnstW09JCFkyoxkHmT9LMH_1t-JaHEHGHXpqVumeP_QNJqpQ/exec';
+
+// ── Demand and costs (calibrate here) ────────────────────────────────────────
+const A          = 400;   // demand intercept  (Q = A - B*P + noise)
+const B          = 20;    // demand slope
+const NOISE_SD   = 40;    // noise = standard normal draw × NOISE_SD, per shop per round
+const COST       = 6;     // unit cost at the start (also used for the historical data)
+const ROUND_COST = [6, 6, 6, 10, 0];   // unit cost in game rounds 1–5 (cost shock in rounds 4 and 5)
+const SHOPS      = 10;
+const ROUNDS     = 5;
+const HIST_P     = [7, 9];   // historical prices shown at the start (up to 3)
+
+// Optimal price = (A/B + cost) / 2:  cost 6 → $13,  cost 10 → $15,  cost 0 → $10
+// Optimal Q per shop ≈ 140 at cost 6,  profit per shop ≈ $980 per round
+
+const costIn = round => ROUND_COST[round - 1] ?? COST;   // unit cost in game round 1..ROUNDS
+
+// ── Seeded random numbers ────────────────────────────────────────────────────
+// Do not change these during a teaching term: every group's sales depend on them.
+function rng32(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function normal(rng) {   // Box-Muller
+  let u; do { u = rng(); } while (u === 0);
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+}
+
+// Units sold in each shop.  roundIdx 0–2 = historical prices;  3–7 = game rounds 1–5
+function simulate(group, roundIdx, price) {
+  return Array.from({ length: SHOPS }, (_, shop) => {
+    const r = rng32((group * 100 + roundIdx) * 1000 + shop + 1);
+    return Math.max(0, Math.ceil(A - B * price + normal(r) * NOISE_SD));   // rounded up
+  });
+}

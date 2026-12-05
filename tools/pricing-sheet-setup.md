@@ -1,0 +1,70 @@
+# Pricing game: connecting your Google Sheet
+
+This connects the pricing game to a Google Sheet in your own Google account.
+Every price a group submits is then added to the sheet automatically, and the
+scoreboard page reads it from there. You do this once; it takes about 15 minutes.
+
+## 1. Create the sheet
+
+1. Go to https://sheets.google.com and create a **blank spreadsheet**.
+2. Give it a name, e.g. *Pricing game results*.
+
+## 2. Add the script
+
+1. In the sheet, open the menu **Extensions → Apps Script**. A new tab opens
+   with a code editor containing a few lines (`function myFunction() …`).
+2. Delete everything in the editor.
+3. Open the file `tools/pricing-sheet.gs` from this repository
+   (on GitHub: open the file and click the **Copy raw file** button), and
+   paste it into the editor.
+4. Click the **Save** icon (or press Ctrl+S / Cmd+S).
+
+## 3. Publish it as a web app
+
+1. In the Apps Script tab, click the blue **Deploy** button (top right) →
+   **New deployment**.
+2. Click the gear icon next to *Select type* and choose **Web app**.
+3. Fill in:
+   - *Description*: anything, e.g. `pricing game`
+   - *Execute as*: **Me**
+   - *Who has access*: **Anyone**
+4. Click **Deploy**.
+5. Google asks you to **Authorize access**. Choose your account. You may see a
+   warning that *Google hasn't verified this app*: that is normal for your own
+   scripts. Click **Advanced → Go to (your project name) (unsafe)** and then
+   **Allow**. The script can only touch this one spreadsheet.
+6. Copy the **Web app URL** it shows. It looks like
+   `https://script.google.com/macros/s/AKfy…/exec`.
+
+## 4. Send the URL to Claude
+
+Send the URL in the chat. Claude puts it in `pricing-game/model.js`
+(`SHEET_URL`), tests it, and opens a pull request. After merging, the game
+starts sending results.
+
+## Using it in class
+
+- **Scoreboard:** `https://nielsjohannesen.github.io/FMgames/pricing-game/scoreboard.html`
+  (not linked from anywhere, so keep it to yourself). It refreshes every 10 seconds.
+  Pick *Profit after Round 2* at the break. *Show prices* adds each group's prices.
+  Hovering over a group shows its round-by-round details.
+- **Preview** the scoreboard any time with made-up data:
+  `…/pricing-game/scoreboard.html?demo`
+- **Before each class:** the scoreboard only shows today's submissions by default
+  (*Today only*), so test runs from earlier days don't show up. To clear the sheet
+  completely, delete all rows below the header in the *Submissions* tab.
+- **Groups that start again** in a new browser are marked "played 2×". Their score
+  uses their first attempt, and the sheet keeps every attempt.
+
+## Things to know
+
+- **What is collected:** time, group number, round, price, unit cost, the ten
+  shop quantities, and a random ID for the browser session. No names or other
+  personal data.
+- **Who can see the data:** the sheet itself is private to you. However, anyone
+  who knows the web-app URL can read the submissions (group numbers and prices),
+  and the URL is visible in the game's code. Someone could in principle also send
+  made-up rows; the scoreboard recalculates sales from the prices, so made-up
+  sales figures have no effect.
+- **If you change the script later**, use **Deploy → Manage deployments → Edit
+  (pencil) → Version: New version → Deploy**, so the URL stays the same.
