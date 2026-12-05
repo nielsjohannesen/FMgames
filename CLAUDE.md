@@ -123,8 +123,10 @@ All defined in `pricing-game/model.js`:
 - Polish the pricing game:
   - Calibrate demand parameters once the professor decides on target price range
   - Tweak student-facing instructions (first draft done: "How it works" list)
-  - Results logging + scoreboard built; waiting for the professor to create the
-    Google Sheet and send the web-app URL to put in `SHEET_URL`
+  - Results logging + scoreboard built and connected to the professor's Google
+    Sheet (`SHEET_URL` set, tested end to end on 2026-12-05 with a group-999 row).
+    This cloud environment ("FMgames") allows script.google.com and
+    script.googleusercontent.com so Claude can test against the sheet
   - Pause after round 2 (see above) — postponed
   - Option to add fixed costs per shop per round
 - New games (discussed with professor):

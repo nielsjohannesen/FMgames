@@ -5,7 +5,7 @@
 // ── Where results are sent ───────────────────────────────────────────────────
 // The address of the professor's Google Sheet web app (see tools/pricing-sheet-setup.md).
 // Leave empty to switch logging off: the game then works exactly as before.
-const SHEET_URL = '';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxoDCrLJJ_wk3MnD2Muj4gnstW09JCFkyoxkHmT9LMH_1t-JaHEHGHXpqVumeP_QNJqpQ/exec';
 
 // ── Demand and costs (calibrate here) ────────────────────────────────────────
 const A          = 400;   // demand intercept  (Q = A - B*P + noise)
