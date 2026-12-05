@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>Pricing Game — Firms &amp; Markets</title>
 <style>
 :root {
@@ -21,6 +22,7 @@ body {
   background: var(--bg);
   color: #1a1a1a;
   min-height: 100vh;
+  line-height: 1.4;
 }
 header {
   background: var(--navy);
@@ -29,14 +31,12 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 header h1 { font-size: 1.1rem; font-weight: 600; }
-header .meta { font-size: 0.85rem; opacity: 0.65; }
-.home-link { position: fixed; top: 0.6rem; left: 0.75rem; font-size: 0.8rem; color: var(--muted); text-decoration: none; }
-.home-link:hover { color: var(--blue); }
-header .home { color: #fff; opacity: 0.65; text-decoration: none; font-size: 0.85rem; margin-right: 1rem; }
-header .home:hover { opacity: 1; }
-.container { max-width: 1200px; margin: 0 auto; padding: 1.75rem 1rem; }
+header .meta { font-size: 0.85rem; opacity: 0.75; display: flex; align-items: center; gap: 0.9rem; }
+.container { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 
 /* ── Cards ── */
 .card {
@@ -54,11 +54,13 @@ header .home:hover { opacity: 1; }
   color: var(--muted);
   margin-bottom: 1rem;
 }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.card-head .card-title { margin-bottom: 0; }
 
 /* ── Info boxes ── */
 .info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.85rem;
   margin-bottom: 1.25rem;
 }
@@ -70,10 +72,21 @@ header .home:hover { opacity: 1; }
   text-align: center;
 }
 .info-box .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
-.info-box .val { font-size: 1.4rem; font-weight: 700; color: var(--navy); }
+.info-box .val { font-size: 1.4rem; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+/* ── Instructions ── */
+.how { font-size: 0.9rem; color: #333; }
+.how ol { padding-left: 1.25rem; }
+.how li { margin-bottom: 0.45rem; line-height: 1.5; }
+.how .formula { display: inline-block; background: #f0f0eb; border-radius: 4px; padding: 0.05rem 0.4rem; font-weight: 600; }
+details.how-card summary { cursor: pointer; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); list-style: none; }
+details.how-card summary::-webkit-details-marker { display: none; }
+details.how-card summary::before { content: '▸ '; }
+details.how-card[open] summary::before { content: '▾ '; }
+details.how-card[open] summary { margin-bottom: 0.9rem; }
 
 /* ── Tables ── */
-.tbl-wrap { overflow-x: auto; }
+.tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 th {
   background: #f0f0eb;
@@ -96,28 +109,33 @@ td {
 td:first-child { text-align: left; color: var(--muted); font-size: 0.78rem; }
 td:nth-child(2) { text-align: left; font-weight: 600; }
 tr:last-child td { border-bottom: none; }
+tr.sep td { border-top: 2px solid var(--border); }
+tr.latest td { background: #eff6ff; }
+th.shop, td.shop { color: #555; }
+table.no-shops .shop { display: none; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red);   font-weight: 700; }
 .zer { color: var(--muted); font-weight: 600; }
+.toggle { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
 
 /* ── Start screen ── */
-.start-wrap { max-width: 460px; margin: 5rem auto; text-align: center; }
-.start-wrap h1 { font-size: 2rem; color: var(--navy); margin-bottom: 0.4rem; }
-.start-wrap .sub { color: var(--muted); font-size: 1rem; margin-bottom: 2rem; }
-.start-wrap .card { text-align: left; }
-.start-wrap .desc { font-size: 0.9rem; color: #444; margin-bottom: 1rem; line-height: 1.6; }
+.start-wrap { max-width: 560px; margin: 2.5rem auto 4rem; padding: 0 1rem; }
+.start-wrap h1 { font-size: 2rem; color: var(--navy); margin-bottom: 0.2rem; text-align: center; }
+.start-wrap .sub { color: var(--muted); font-size: 1rem; margin-bottom: 1.75rem; text-align: center; }
+.note { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
 
 /* ── Forms ── */
-.row { display: flex; gap: 0.6rem; margin-top: 0.75rem; }
-input[type="number"] {
+.row { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
+input[type="number"], input[type="text"] {
   flex: 1;
+  min-width: 0;
   padding: 0.6rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 1rem;
   outline: none;
 }
-input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
 .btn {
   padding: 0.6rem 1.2rem;
   background: var(--blue);
@@ -132,13 +150,21 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
 .btn:hover { background: #1d4ed8; }
 .btn-dark { background: var(--navy); }
 .btn-dark:hover { background: #0f1a33; }
+.btn-ghost { background: none; color: var(--muted); border: 1px solid var(--border); }
+.btn-ghost:hover { background: #f0f0eb; }
 .btn-sm { font-size: 0.8rem; padding: 0.4rem 0.85rem; }
-.err { color: var(--red); font-size: 0.82rem; margin-top: 0.4rem; }
+.err { color: var(--red); font-size: 0.85rem; margin-top: 0.5rem; }
+.warn { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.85rem; margin-top: 0.75rem; }
+.warn .btn { margin-top: 0.5rem; margin-right: 0.4rem; }
+
+#cIn { flex: 0 0 6.5rem; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 600; }
 
 /* ── Price entry ── */
+.price-card { border-color: #bfdbfe; box-shadow: 0 0 0 3px rgba(37,99,235,.06); }
 .price-entry { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
-.field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.2rem; }
-.field input { width: 150px; }
+.field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+.field input { width: 160px; }
+.price-hint { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; }
 
 /* ── Copy strip ── */
 .copy-strip {
@@ -147,32 +173,67 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
   border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 .copy-strip p { font-size: 0.82rem; color: var(--muted); }
 .copy-ok { color: var(--green); font-size: 0.82rem; display: none; }
 
 /* ── Alert ── */
-.alert { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; font-size: 0.875rem; }
+.alert { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; font-size: 0.9rem; }
 .alert-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
 .alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+
+/* ── Small screens ── */
+@media (max-width: 640px) {
+  header { padding: 0.75rem 1rem; }
+  header h1 { font-size: 0.95rem; }
+  .container { padding: 1rem 0.6rem 2.5rem; }
+  .card { padding: 1rem; }
+  .info-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .info-box { padding: 0.6rem; }
+  .info-box .val { font-size: 1.15rem; }
+  .price-entry .field { flex: 1; }
+  .field input { width: 100%; }
+  table { font-size: 0.78rem; }
+  th, td { padding: 0.4rem 0.45rem; }
+  .start-wrap { margin-top: 1.25rem; }
+  .start-wrap h1 { font-size: 1.6rem; }
+}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 // ── Parameters (calibrate here) ──────────────────────────────────────────────
-const A         = 200;   // demand intercept  (Q = A - B*P + noise)
-const B         = 5;     // demand slope
-const NOISE_SD  = 8;     // std dev of noise per shop per round
-const COST      = 20;    // variable cost per unit ($)
+const A         = 400;   // demand intercept  (Q = A - B*P + noise)
+const B         = 20;    // demand slope
+const NOISE_SD  = 40;    // noise = standard normal draw × NOISE_SD, per shop per round
+const COST      = 6;     // variable cost per unit ($)
 const SHOPS     = 10;
 const ROUNDS    = 5;
-const HIST_P    = [15, 20, 25];   // historical prices shown at the start
+const HIST_P    = [7, 9];         // historical prices shown at the start (up to 3)
+const MAX_PRICE = 500;            // highest price students may enter
 
-// Optimal price = (A/B + COST) / 2 = (40 + 20) / 2 = 30
-// Optimal Q per shop ≈ 50,  profit per shop ≈ $500
+// Optimal price = (A/B + COST) / 2 = (20 + 6) / 2 = 13
+// Optimal Q per shop ≈ 140,  profit per shop ≈ $980 per round
+
+const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
+
+// ── Group codes ──────────────────────────────────────────────────────────────
+// Each group needs a 4-character code to start, so a group can't simply
+// start again under another group's number. Codes are computed from the
+// group number; change CODE_SALT to issue a completely new set of codes.
+// The professor's printable list is made with the same function (see CLAUDE.md).
+const CODE_SALT     = 'FM-pricing-2026';
+const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
+function groupCode(g) {
+  let h = 0x811c9dc5;                               // FNV-1a hash of salt + group
+  for (const ch of CODE_SALT + ':' + g) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  const r = rng32(h); let c = '';
+  for (let i = 0; i < 4; i++) c += CODE_ALPHABET[Math.floor(r() * CODE_ALPHABET.length)];
+  return c;
+}
 
 // ── Seeded PRNG ──────────────────────────────────────────────────────────────
 function rng32(seed) {
@@ -193,209 +254,258 @@ function normal(rng) {   // Box-Muller
 function simulate(group, roundIdx, price) {
   return Array.from({ length: SHOPS }, (_, shop) => {
     const r = rng32((group * 100 + roundIdx) * 1000 + shop + 1);
-    return Math.max(0, Math.round(A - B * price + normal(r) * NOISE_SD));
+    return Math.max(0, Math.ceil(A - B * price + normal(r) * NOISE_SD));   // rounded up
   });
-}
-
-// ── State ────────────────────────────────────────────────────────────────────
-let S = { screen: 'start', group: null, hist: [], rounds: [], cur: 1, err: null };
-
-// ── Actions ──────────────────────────────────────────────────────────────────
-function startGame(g) {
-  S = {
-    screen: 'game', group: g, cur: 1, err: null, rounds: [],
-    hist: HIST_P.map((p, i) => {
-      const sales = simulate(g, i, p);
-      return { price: p, sales, total: sum(sales) };
-    })
-  };
-  render();
-}
-
-function submitPrice(raw) {
-  const p = parseFloat(raw);
-  if (!raw || isNaN(p) || p <= 0 || p > 500) {
-    S.err = 'Please enter a price between $1 and $500.'; render(); return;
-  }
-  S.err = null;
-  const sales = simulate(S.group, 3 + S.cur - 1, p);
-  const total = sum(sales);
-  S.rounds.push({ round: S.cur, price: p, sales, total, revenue: p * total, profit: (p - COST) * total });
-  S.cur < ROUNDS ? S.cur++ : (S.screen = 'end');
-  render();
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-const sum  = a => a.reduce((x, y) => x + y, 0);
-const $    = n => '$' + Math.round(n).toLocaleString('en-US');
-const n0   = n => Math.round(n).toLocaleString('en-US');
-const pc   = p => p > 0 ? 'pos' : p < 0 ? 'neg' : 'zer';
-const shopTH = Array.from({ length: SHOPS }, (_, i) => `<th>Shop&nbsp;${i+1}</th>`).join('');
+const sum   = a => a.reduce((x, y) => x + y, 0);
+const $     = n => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
+const price$ = p => '$' + (Number.isInteger(p) ? p : p.toFixed(2));
+const n0    = n => Math.round(n).toLocaleString('en-US');
+const pc    = p => p > 0 ? 'pos' : p < 0 ? 'neg' : 'zer';
 
-function tableRow(label, price, sales, total, revenue, profit) {
-  return `<tr>
-    <td>${label}</td>
-    <td>${$(price)}</td>
-    ${sales.map(s => `<td>${n0(s)}</td>`).join('')}
-    <td><strong>${n0(total)}</strong></td>
-    <td>${$(revenue)}</td>
-    <td class="${pc(profit)}">${$(profit)}</td>
+function makeRow(type, label, price, sales) {
+  const total = sum(sales);
+  return { type, label, price, sales, total,
+           revenue: price * total, profit: (price - COST) * total };
+}
+
+// ── State ────────────────────────────────────────────────────────────────────
+// Saved: group, prices.  There is deliberately no way to restart from the page.  Everything else is recomputed from the seed.
+let S = { screen: 'start', group: null, prices: [], err: null, pending: null,
+          flash: null, showShops: window.innerWidth > 760 };
+
+const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p)));
+const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p)));
+const cur    = () => S.prices.length + 1;
+
+function save() {
+  try {
+    if (S.screen === 'start') localStorage.removeItem(STORE_KEY);
+    else localStorage.setItem(STORE_KEY, JSON.stringify({ screen: S.screen, group: S.group, prices: S.prices }));
+  } catch (e) { /* storage unavailable — game still works */ }
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (d && Number.isInteger(d.group) && Array.isArray(d.prices) && d.prices.length <= ROUNDS) {
+      S.screen = d.prices.length >= ROUNDS ? 'end' : 'game';
+      S.group = d.group;
+      S.prices = d.prices.filter(p => typeof p === 'number' && p > 0);
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+function startGame(g) {
+  Object.assign(S, { screen: 'game', group: g, prices: [], err: null, pending: null, flash: null });
+  save(); render();
+}
+
+function checkPrice(raw) {
+  const p = Math.round(parseFloat(raw) * 100) / 100;
+  if (raw === '' || isNaN(p) || p <= 0 || p > MAX_PRICE) {
+    S.err = `Please enter a price between $1 and $${MAX_PRICE}.`; S.pending = null; render(); return;
+  }
+  S.err = null;
+  if (p <= COST) { S.pending = p; render(); return; }   // ask for confirmation first
+  commitPrice(p);
+}
+
+function commitPrice(p) {
+  S.pending = null;
+  S.prices.push(p);
+  const r = rounds()[S.prices.length - 1];
+  S.flash = `Round ${S.prices.length}: at ${price$(p)} your shops sold ${n0(r.total)} units ` +
+            `for a profit of ${$(r.profit)}.`;
+  if (S.prices.length >= ROUNDS) S.screen = 'end';
+  save(); render();
+}
+
+// ── Table ────────────────────────────────────────────────────────────────────
+function tableRow(r, cls = '') {
+  return `<tr class="${cls}">
+    <td>${r.label}</td>
+    <td>${price$(r.price)}</td>
+    ${r.sales.map(s => `<td class="shop">${n0(s)}</td>`).join('')}
+    <td><strong>${n0(r.total)}</strong></td>
+    <td class="rev">${$(r.revenue)}</td>
+    <td class="${pc(r.profit)}">${$(r.profit)}</td>
   </tr>`;
 }
 
-function histRow(h) {
-  return tableRow('Historical', h.price, h.sales, h.total, h.price * h.total, (h.price - COST) * h.total);
-}
-
-function roundRow(r) {
-  return tableRow(`Round ${r.round}`, r.price, r.sales, r.total, r.revenue, r.profit);
-}
-
-const fullTable = rows => `
-  <div class="tbl-wrap"><table>
-    <thead><tr><th></th><th>Price</th>${shopTH}<th>Total&nbsp;Units</th><th>Revenue</th><th>Profit</th></tr></thead>
+function dataTable(h, rs, highlightLast) {
+  const shopTH = Array.from({ length: SHOPS }, (_, i) => `<th class="shop">Shop&nbsp;${i + 1}</th>`).join('');
+  const rows = [
+    ...h.map(r => tableRow(r)),
+    ...rs.map((r, i) => tableRow(r, [i === 0 ? 'sep' : '', highlightLast && i === rs.length - 1 ? 'latest' : ''].join(' ')))
+  ].join('');
+  return `<div class="tbl-wrap"><table class="${S.showShops ? '' : 'no-shops'}">
+    <thead><tr><th></th><th>Price</th>${shopTH}<th>Total&nbsp;units</th><th class="rev">Revenue</th><th>Profit</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
+}
 
-// ── TSV builders ─────────────────────────────────────────────────────────────
+function shopToggle() {
+  return `<label class="toggle"><input type="checkbox" id="shopTgl" ${S.showShops ? 'checked' : ''}> Show sales per shop</label>`;
+}
+
+// ── Copy to clipboard (TSV for Excel) ────────────────────────────────────────
 function fullTSV() {
-  const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i+1}`).join('\t');
+  const shopH = Array.from({ length: SHOPS }, (_, i) => `Shop ${i + 1}`).join('\t');
   const hdr   = `Group\tType\tPrice\t${shopH}\tTotal Units\tRevenue\tProfit`;
-  const hRows = S.hist.map(h => {
-    const profit = (h.price - COST) * h.total;
-    return `${S.group}\tHistorical\t${h.price}\t${h.sales.join('\t')}\t${h.total}\t${h.price * h.total}\t${profit}`;
-  });
-  const rRows = S.rounds.map(r =>
-    `${S.group}\tRound ${r.round}\t${r.price}\t${r.sales.join('\t')}\t${r.total}\t${r.revenue}\t${r.profit}`
-  );
-  return [hdr, ...hRows, ...rRows].join('\n');
+  return [hdr, ...[...hist(), ...rounds()].map(r =>
+    `${S.group}\t${r.label}\t${r.price}\t${r.sales.join('\t')}\t${r.total}\t${r.revenue}\t${r.profit}`)].join('\n');
 }
 
 function summaryTSV() {
-  const hdr   = `Group\tType\tPrice\tTotal Units\tRevenue\tProfit`;
-  const hRows = S.hist.map(h => {
-    const profit = (h.price - COST) * h.total;
-    return `${S.group}\tHistorical\t${h.price}\t${h.total}\t${h.price * h.total}\t${profit}`;
-  });
-  const rRows = S.rounds.map(r =>
-    `${S.group}\tRound ${r.round}\t${r.price}\t${r.total}\t${r.revenue}\t${r.profit}`
-  );
-  return [hdr, ...hRows, ...rRows].join('\n');
+  const hdr = `Group\tType\tPrice\tTotal Units\tRevenue\tProfit`;
+  return [hdr, ...[...hist(), ...rounds()].map(r =>
+    `${S.group}\t${r.label}\t${r.price}\t${r.total}\t${r.revenue}\t${r.profit}`)].join('\n');
 }
 
-function copyBtn(id, label, fn) {
-  return `<button class="btn btn-dark btn-sm" id="${id}">${label}</button><span class="copy-ok" id="${id}ok">✓ Copied!</span>`;
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {   // fallback for older browsers / file://
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy') ? resolve() : reject(); } catch (e) { reject(e); }
+    ta.remove();
+  });
+}
+
+function copyBtn(id, label) {
+  return `<button class="btn btn-dark btn-sm" id="${id}">${label}</button><span class="copy-ok" id="${id}ok">✓ Copied</span>`;
 }
 
 function attachCopy(id, fn) {
   const btn = document.getElementById(id);
   if (!btn) return;
   btn.addEventListener('click', () => {
-    navigator.clipboard.writeText(fn()).then(() => {
-      const el = document.getElementById(id + 'ok');
-      el.style.display = 'inline';
-      setTimeout(() => el.style.display = 'none', 2500);
-    });
+    const el = document.getElementById(id + 'ok');
+    copyText(fn()).then(() => { el.textContent = '✓ Copied'; }, () => { el.textContent = 'Copy failed — select the table and copy manually'; })
+      .finally(() => { el.style.display = 'inline'; setTimeout(() => el.style.display = 'none', 3000); });
   });
 }
 
+function copyStrip(prompt) {
+  return `<div class="copy-strip">
+    <p>${prompt}</p>
+    ${copyBtn('cpFull', 'Copy all data')}
+    ${copyBtn('cpSum', 'Copy summary (for professor)')}
+  </div>`;
+}
+
 // ── Screens ──────────────────────────────────────────────────────────────────
+function howToPlay() {
+  return `<div class="how"><ol>
+    <li>You manage <strong>${SHOPS} identical shops</strong>. Each round you choose <strong>one price</strong> that applies to all of them.</li>
+    <li>Sales at each shop depend on the price you set, plus some random variation from shop to shop and round to round.</li>
+    <li>Every unit costs you <strong>${$(COST)}</strong>, so
+      <span class="formula">profit = (price − ${$(COST)}) × units sold</span>.</li>
+    <li>You start with sales data from ${['one', 'two', 'three'][HIST_P.length - 1]} earlier prices (${HIST_P.map(p => price$(p)).join(' and ')}).
+      Use it, and the results of each round, to work out which price earns the most profit.</li>
+    <li>You have <strong>${ROUNDS} rounds</strong>. Your score is your total profit across all rounds.</li>
+  </ol></div>`;
+}
+
 function renderStart() {
-  return `<a class="home-link" href="../">← All games</a><div class="start-wrap">
+  return `<div class="start-wrap">
     <h1>Pricing Game</h1>
     <p class="sub">Firms &amp; Markets</p>
     <div class="card">
-      <p class="desc">
-        You manage <strong>${SHOPS} shops</strong>. Each round you set one price that applies to all shops.
-        Your aim is to maximise total profit over <strong>${ROUNDS} rounds</strong>.<br><br>
-        Unit cost: <strong>${$(COST)}</strong> per unit sold.
-      </p>
-      <p style="font-size:.85rem;color:#666;">Enter your group number to begin.</p>
+      <div class="card-title">How it works</div>
+      ${howToPlay()}
+    </div>
+    <div class="card">
+      <div class="card-title">Start</div>
+      <p style="font-size:.9rem;color:#444;">Enter the group number and code you received from your instructor.</p>
       <div class="row">
-        <input type="number" id="gIn" placeholder="Group number" min="1" max="999" autofocus>
+        <input type="number" id="gIn" placeholder="Group number" min="1" max="999" inputmode="numeric" aria-label="Group number" autofocus>
+        <input type="text" id="cIn" placeholder="Code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Group code">
         <button class="btn" id="startBtn">Start →</button>
       </div>
       <div class="err" id="gErr"></div>
+      <p class="note">You play the game once, and your choices cannot be undone.</p>
     </div>
   </div>`;
+}
+
+function header(status) {
+  return `<header>
+    <h1>Pricing Game — Firms &amp; Markets</h1>
+    <span class="meta">Group #${S.group}${status}</span>
+  </header>`;
+}
+
+function infoGrid(boxes) {
+  return `<div class="info-grid">${boxes.map(([l, v, c = '']) =>
+    `<div class="info-box"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`).join('')}</div>`;
 }
 
 function renderGame() {
-  const totProfit = sum(S.rounds.map(r => r.profit));
+  const h = hist(), rs = rounds();
+  const totProfit = sum(rs.map(r => r.profit));
+  const c = cur();
 
-  const infoGrid = `<div class="info-grid">
-    <div class="info-box"><div class="lbl">Group</div><div class="val">#${S.group}</div></div>
-    <div class="info-box"><div class="lbl">Unit Cost</div><div class="val">${$(COST)}</div></div>
-    <div class="info-box"><div class="lbl">Round</div><div class="val">${S.cur} / ${ROUNDS}</div></div>
-    <div class="info-box"><div class="lbl">Total Profit</div><div class="val ${pc(totProfit)}">${$(totProfit)}</div></div>
-  </div>`;
+  const flash = S.flash ? `<div class="alert alert-info">${S.flash}</div>` : '';
 
-  const histCard = `<div class="card">
-    <div class="card-title">Historical Sales Data</div>
-    ${fullTable(S.hist.map(histRow).join(''))}
-  </div>`;
+  const pending = S.pending !== null ? `<div class="warn">
+      At ${price$(S.pending)} you earn ${S.pending < COST ? 'less than' : 'exactly'} your unit cost of ${$(COST)},
+      so you ${S.pending < COST ? 'lose money on every unit you sell' : 'make no profit on any unit'}. Are you sure?<br>
+      <button class="btn btn-sm" id="confirmBtn">Yes, use ${price$(S.pending)}</button>
+      <button class="btn btn-sm btn-ghost" id="cancelBtn">Change price</button>
+    </div>` : '';
 
-  let prevCard = '';
-  if (S.rounds.length > 0) {
-    const copyStrip = `<div class="copy-strip">
-      <p>Copy current data (tab-separated, pastes into Excel):</p>
-      ${copyBtn('cpFull', 'Copy all data')}
-      &nbsp;
-      ${copyBtn('cpSum', 'Copy summary (for professor)')}
-    </div>`;
-    prevCard = `<div class="card">
-      <div class="card-title">Your Results So Far</div>
-      ${fullTable(S.rounds.map(roundRow).join(''))}
-      ${copyStrip}
-    </div>`;
-  }
-
-  const errHtml = S.err ? `<div class="err">${S.err}</div>` : '';
-  const priceCard = `<div class="card">
-    <div class="card-title">Round ${S.cur} — Set Your Price</div>
+  const priceCard = `<div class="card price-card">
+    <div class="card-title">Round ${c} of ${ROUNDS} — set your price</div>
     <div class="price-entry">
       <div class="field">
-        <label for="pIn">Price ($)</label>
-        <input type="number" id="pIn" placeholder="e.g. 30" min="1" step="1" autofocus>
+        <label for="pIn">Price per unit ($)</label>
+        <input type="number" id="pIn" placeholder="Your price" min="1" max="${MAX_PRICE}" step="0.01" inputmode="decimal" autofocus>
       </div>
-      <button class="btn" id="subBtn">Submit →</button>
+      <button class="btn" id="subBtn">Submit price →</button>
     </div>
-    ${errHtml}
+    ${S.err ? `<div class="err">${S.err}</div>` : ''}
+    ${pending}
+    <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost is ${$(COST)}.</p>
   </div>`;
 
-  return `
-  <header><h1><a class="home" href="../">← All games</a>Pricing Game — Firms &amp; Markets</h1><span class="meta">Group #${S.group}</span></header>
-  <div class="container">${infoGrid}${histCard}${prevCard}${priceCard}</div>`;
+  const howCard = `<details class="card how-card" ${S.prices.length === 0 ? 'open' : ''}>
+    <summary>How it works</summary>${howToPlay()}
+  </details>`;
+
+  const dataCard = `<div class="card">
+    <div class="card-head"><div class="card-title">Sales data</div>${shopToggle()}</div>
+    ${dataTable(h, rs, true)}
+    ${rs.length ? copyStrip('Copy your data so far (tab-separated, pastes into Excel):') : ''}
+  </div>`;
+
+  return `${header('')}
+  <div class="container">
+    ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(COST)], ['Round', `${c} / ${ROUNDS}`],
+                ['Total profit', $(totProfit), pc(totProfit)]])}
+    ${flash}${priceCard}${howCard}${dataCard}
+  </div>`;
 }
 
 function renderEnd() {
-  const totProfit = sum(S.rounds.map(r => r.profit));
-  const best = S.rounds.reduce((b, r) => r.profit > b.profit ? r : b);
+  const h = hist(), rs = rounds();
+  const totProfit = sum(rs.map(r => r.profit));
+  const best = rs.reduce((b, r) => r.profit > b.profit ? r : b);
 
-  const infoGrid = `<div class="info-grid">
-    <div class="info-box"><div class="lbl">Group</div><div class="val">#${S.group}</div></div>
-    <div class="info-box"><div class="lbl">Total Profit</div><div class="val ${pc(totProfit)}">${$(totProfit)}</div></div>
-    <div class="info-box"><div class="lbl">Best Price</div><div class="val">${$(best.price)}</div></div>
-    <div class="info-box"><div class="lbl">Best Round Profit</div><div class="val ${pc(best.profit)}">${$(best.profit)}</div></div>
-  </div>`;
-
-  const allRows = [...S.hist.map(histRow), ...S.rounds.map(roundRow)].join('');
-  const copyStrip = `<div class="copy-strip">
-    <p>Paste into Excel:</p>
-    ${copyBtn('cpFull', 'Copy all data (full detail)')}
-    &nbsp;
-    ${copyBtn('cpSum', 'Copy summary (for professor)')}
-  </div>`;
-
-  return `
-  <header><h1><a class="home" href="../">← All games</a>Pricing Game — Firms &amp; Markets</h1><span class="meta">Group #${S.group} — Complete</span></header>
+  return `${header(' — complete')}
   <div class="container">
-    <div class="alert alert-success">Game complete! Copy your data below and send the <em>summary</em> to your professor.</div>
-    ${infoGrid}
+    ${S.flash ? `<div class="alert alert-info">${S.flash}</div>` : ''}
+    <div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send the <em>summary</em> to your professor.</div>
+    ${infoGrid([['Group', '#' + S.group], ['Total profit', $(totProfit), pc(totProfit)],
+                ['Best price', price$(best.price)], ['Best round profit', $(best.profit), pc(best.profit)]])}
     <div class="card">
-      <div class="card-title">Full Results — All Rounds</div>
-      ${fullTable(allRows)}
-      ${copyStrip}
+      <div class="card-head"><div class="card-title">Full results — all rounds</div>${shopToggle()}</div>
+      ${dataTable(h, rs, false)}
+      ${copyStrip('Copy your results (tab-separated, pastes into Excel):')}
     </div>
   </div>`;
 }
@@ -406,31 +516,38 @@ function render() {
     S.screen === 'start' ? renderStart() :
     S.screen === 'game'  ? renderGame()  : renderEnd();
 
+  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  const enter = (id, fn) => on(id, 'keydown', e => e.key === 'Enter' && fn());
+
   // Start screen
-  const startBtn = document.getElementById('startBtn');
-  if (startBtn) {
-    const go = () => {
-      const v = parseInt(document.getElementById('gIn').value);
-      if (!v || v < 1 || v > 999) { document.getElementById('gErr').textContent = 'Please enter a valid group number (1–999).'; return; }
-      startGame(v);
-    };
-    startBtn.addEventListener('click', go);
-    document.getElementById('gIn').addEventListener('keydown', e => e.key === 'Enter' && go());
-  }
+  const go = () => {
+    const v = Number(document.getElementById('gIn').value);
+    const code = document.getElementById('cIn').value.trim().toUpperCase();
+    const err = msg => { document.getElementById('gErr').textContent = msg; };
+    if (!Number.isInteger(v) || v < 1 || v > 999) return err('Please enter a valid group number (1–999).');
+    if (!code) return err('Please enter your group code.');
+    if (code !== groupCode(v)) return err(`That code does not match group ${v}. Check the slip from your instructor.`);
+    startGame(v);
+  };
+  on('startBtn', 'click', go); enter('gIn', go); enter('cIn', go);
 
-  // Game screen — price submit
-  const subBtn = document.getElementById('subBtn');
-  if (subBtn) {
-    const go = () => submitPrice(document.getElementById('pIn').value);
-    subBtn.addEventListener('click', go);
-    document.getElementById('pIn').addEventListener('keydown', e => e.key === 'Enter' && go());
-  }
+  // Game screen
+  const submit = () => checkPrice(document.getElementById('pIn').value.trim());
+  on('subBtn', 'click', submit); enter('pIn', submit);
+  on('confirmBtn', 'click', () => commitPrice(S.pending));
+  on('cancelBtn', 'click', () => { S.pending = null; render(); });
+  on('shopTgl', 'change', e => { S.showShops = e.target.checked; render(); });
 
-  // Copy buttons (game + end screens)
   attachCopy('cpFull', fullTSV);
   attachCopy('cpSum',  summaryTSV);
+
+  // keep focus where the user types (skip on touch devices to avoid popping the keyboard)
+  if (S.screen === 'game' && S.pending === null && !('ontouchstart' in window)) {
+    const p = document.getElementById('pIn'); if (p) p.focus({ preventScroll: true });
+  }
 }
 
+load();
 render();
 </script>
 </body>

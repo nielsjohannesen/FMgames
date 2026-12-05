@@ -1,7 +1,4 @@
 # FMgames
 
-Interactive games for the Firms & Markets MBA course.
-
-Live site: https://nielsjohannesen.github.io/FMgames/
-
-- [Pricing Game](pricing-game/)
+Interactive games for the Firms & Markets MBA course. Each game is a
+separate page under https://nielsjohannesen.github.io/FMgames/
