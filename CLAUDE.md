@@ -12,11 +12,13 @@ single self-contained `index.html`.
 - `index.html` — neutral placeholder page with NO links to games
 - `pricing-game/index.html` — the pricing game (migrated from `nielsjohannesen/first`)
 - Future games each get their own subfolder
+- `tools/make-pricing-codes.js` — makes the printable group-code slips
+  (output is git-ignored; never commit the codes)
 
-Professor's rule: students play one game per class and must not be able to
-browse games meant for later classes. So: no game list, no links between
-games, `noindex` meta tag on every page. Develop future games on a branch and
-merge to `main` only when the game is due in class (Pages serves `main` only).
+Professor's rule: students play one game per class and get the link to that
+game directly. The root page must NOT list or link to games, and games don't
+link to each other. `noindex` meta tag on every page. It's fine for all games
+to be live from the start (no need to hide them on branches).
 
 Shared look: navy header, off-white background, white cards. Colours are
 CSS variables in `:root` at the top of each file (`--navy`, `--blue`, …).
@@ -26,7 +28,12 @@ Student groups manage 10 shops and try to find the profit-maximising price
 over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 
 ### Mechanics
-- Groups enter a group number at the start (1–999)
+- Groups enter a group number (1–999) AND a 4-character group code at the start.
+  Codes come from `groupCode(g)` (hash of `CODE_SALT` + group); change
+  `CODE_SALT` to issue a new set. The professor gets printable slips from
+  `node tools/make-pricing-codes.js <groups> <folder>` (uses the page's own
+  function, so slips always match). Codes stop a group restarting under
+  another group's number; they are not real security (the salt is public JS)
 - They see historical sales data at 3 pre-set prices ($7, $9, $11)
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
 - At the end they can copy their results as tab-separated data (pastes into Excel):
@@ -74,8 +81,9 @@ All defined at the top of the `<script>` in `pricing-game/index.html`:
   - Calibrate demand parameters once the professor decides on target price range
   - Tweak student-facing instructions (first draft done: "How it works" list)
   - Historical prices $7/$9/$11 were chosen by Claude — confirm with professor
-  - Discourage restarts (incognito / other device / other group number) —
-    leading idea: log every submission centrally so the professor sees attempts
+  - Discourage restarts: group codes done. A group can still replay under its
+    OWN number in a private window / other device — next step discussed:
+    log every submission to a Google Sheet so the professor sees all attempts
   - Central collection of all groups' results (currently none — see below)
   - Option to add fixed costs per shop per round
   - Professor overview of all groups (needs a backend, e.g. Google Sheet via

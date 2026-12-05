@@ -126,7 +126,7 @@ table.no-shops .shop { display: none; }
 
 /* ── Forms ── */
 .row { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
-input[type="number"] {
+input[type="number"], input[type="text"] {
   flex: 1;
   min-width: 0;
   padding: 0.6rem 0.85rem;
@@ -135,7 +135,7 @@ input[type="number"] {
   font-size: 1rem;
   outline: none;
 }
-input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
 .btn {
   padding: 0.6rem 1.2rem;
   background: var(--blue);
@@ -156,6 +156,8 @@ input[type="number"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rg
 .err { color: var(--red); font-size: 0.85rem; margin-top: 0.5rem; }
 .warn { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.85rem; margin-top: 0.75rem; }
 .warn .btn { margin-top: 0.5rem; margin-right: 0.4rem; }
+
+#cIn { flex: 0 0 6.5rem; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 600; }
 
 /* ── Price entry ── */
 .price-card { border-color: #bfdbfe; box-shadow: 0 0 0 3px rgba(37,99,235,.06); }
@@ -217,6 +219,21 @@ const MAX_PRICE = 500;            // highest price students may enter
 // Optimal Q per shop ≈ 140,  profit per shop ≈ $980 per round
 
 const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
+
+// ── Group codes ──────────────────────────────────────────────────────────────
+// Each group needs a 4-character code to start, so a group can't simply
+// start again under another group's number. Codes are computed from the
+// group number; change CODE_SALT to issue a completely new set of codes.
+// The professor's printable list is made with the same function (see CLAUDE.md).
+const CODE_SALT     = 'FM-pricing-2026';
+const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
+function groupCode(g) {
+  let h = 0x811c9dc5;                               // FNV-1a hash of salt + group
+  for (const ch of CODE_SALT + ':' + g) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  const r = rng32(h); let c = '';
+  for (let i = 0; i < 4; i++) c += CODE_ALPHABET[Math.floor(r() * CODE_ALPHABET.length)];
+  return c;
+}
 
 // ── Seeded PRNG ──────────────────────────────────────────────────────────────
 function rng32(seed) {
@@ -404,13 +421,14 @@ function renderStart() {
     </div>
     <div class="card">
       <div class="card-title">Start</div>
-      <label for="gIn" style="font-size:.9rem;color:#444;">Enter your group number</label>
+      <p style="font-size:.9rem;color:#444;">Enter the group number and code you received from your instructor.</p>
       <div class="row">
-        <input type="number" id="gIn" placeholder="Group number" min="1" max="999" inputmode="numeric" autofocus>
+        <input type="number" id="gIn" placeholder="Group number" min="1" max="999" inputmode="numeric" aria-label="Group number" autofocus>
+        <input type="text" id="cIn" placeholder="Code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Group code">
         <button class="btn" id="startBtn">Start →</button>
       </div>
       <div class="err" id="gErr"></div>
-      <p class="note">Check your group number carefully: you play the game once, and your choices cannot be undone.</p>
+      <p class="note">You play the game once, and your choices cannot be undone.</p>
     </div>
   </div>`;
 }
@@ -504,12 +522,14 @@ function render() {
   // Start screen
   const go = () => {
     const v = Number(document.getElementById('gIn').value);
-    if (!Number.isInteger(v) || v < 1 || v > 999) {
-      document.getElementById('gErr').textContent = 'Please enter a valid group number (1–999).'; return;
-    }
+    const code = document.getElementById('cIn').value.trim().toUpperCase();
+    const err = msg => { document.getElementById('gErr').textContent = msg; };
+    if (!Number.isInteger(v) || v < 1 || v > 999) return err('Please enter a valid group number (1–999).');
+    if (!code) return err('Please enter your group code.');
+    if (code !== groupCode(v)) return err(`That code does not match group ${v}. Check the slip from your instructor.`);
     startGame(v);
   };
-  on('startBtn', 'click', go); enter('gIn', go);
+  on('startBtn', 'click', go); enter('gIn', go); enter('cIn', go);
 
   // Game screen
   const submit = () => checkPrice(document.getElementById('pIn').value.trim());
