@@ -531,7 +531,7 @@ function renderGame() {
   const dataCard = `<div class="card">
     <div class="card-head"><div class="card-title">Sales data</div>${shopToggle()}</div>
     ${dataTable(h, rs, true)}
-    ${rs.length ? copyStrip('Copy your data so far (tab-separated, pastes into Excel):') : ''}
+    ${copyStrip('Copy your data so far (tab-separated, pastes into Excel):')}
   </div>`;
 
   return `${header('')}

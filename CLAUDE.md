@@ -55,6 +55,8 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   No totals, revenue, profit, "best round" or total-profit box anywhere. One
   "Copy data" button: TSV with Group, Type, Price, Unit Cost, Shop 1..10
   (professor asked to keep the Unit Cost column in the copied data).
+  The button is there from round 1, before any price is chosen, so groups can
+  analyse the historical data in a spreadsheet first (professor's intent).
   With `SHOW_FINANCIALS = true` the old view returns (totals, revenue, profit,
   end-of-game summary, "Copy all data" + "Copy summary (for professor)" in the
   original TSV formats, which have no unit-cost column)
