@@ -106,7 +106,21 @@ making sense of raw data, and choices must feel final):
   recomputes sales from group + price with `simulate()` (trusts prices, not
   reported numbers); profit uses `costIn(round)`. Round selector "Profit after
   round k" (defaults to the latest round at least half the groups finished),
-  "Show prices", "Today only" (default on), hover = round-by-round details
+  "Show prices", hover = round-by-round details
+- Classes (replaced the old "Today only" filter): "Start new class" button POSTs
+  `{action: 'newClass', label}`; the script appends a row to a "Classes" tab.
+  GET returns `{rows, classes}`. A class = submissions from its start until the
+  next class starts; rows before the first class form a "Before the first class"
+  window. The Class menu follows the newest class unless the professor picked an
+  older one. Stored in the sheet so it works across computers. If the script is
+  the old version (no `classes` in the GET reply), the scoreboard falls back to
+  today's submissions and shows a notice asking to update the script
+- After changing `tools/pricing-sheet.gs`, the professor must paste it into the
+  sheet and redeploy as a NEW VERSION of the existing deployment (steps in the
+  setup guide) — the /exec address stays the same
+- TESTING: never send test data to the real sheet. `model.js` holds the real
+  `SHEET_URL`; local test servers must replace it (regex), and test browsers
+  should block requests to script.google.com
 - Professor plans a class break after round 2 to discuss strategies, with the
   scoreboard on the projector
 - Not built yet (postponed by the professor, likely wanted later): a pause after

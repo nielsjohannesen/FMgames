@@ -5,14 +5,16 @@
  * then deploy it as a web app (see tools/pricing-sheet-setup.md).
  *
  *  - The game sends one row per submitted round (POST).
- *  - The scoreboard reads all rows back (GET).
+ *  - The scoreboard's "Start new class" button records the start of a class (POST).
+ *  - The scoreboard reads everything back (GET).
  *
- * Rows go into a tab called "Submissions", created automatically.
- * To start afresh for a new class you can delete the rows below the header
- * (the scoreboard also has a "today only" filter, so this is optional).
+ * Submitted rounds go into a tab called "Submissions", class start times into
+ * a tab called "Classes". Both are created automatically. Nothing ever needs
+ * deleting: the scoreboard shows one class at a time.
  */
 
 const SHEET_NAME = 'Submissions';
+const CLASSES_NAME = 'Classes';
 const SHOPS = 10;
 const HEADER = ['Received', 'Group', 'Round', 'Price', 'Unit cost']
   .concat(Array.from({ length: SHOPS }, (_, i) => 'Shop ' + (i + 1)))
@@ -23,6 +25,11 @@ function doPost(e) {
   lock.waitLock(20000);   // several groups may submit at the same moment
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d && d.action === 'newClass') {
+      const label = typeof d.label === 'string' ? d.label.trim().slice(0, 60) : '';
+      classesSheet_().appendRow([new Date(), label]);
+      return json_({ ok: true });
+    }
     const err = check_(d);
     if (err) return json_({ ok: false, error: err });
     const sheet = sheet_();
@@ -53,7 +60,11 @@ function doGet() {
       session: String(v[5 + SHOPS]), id: String(v[6 + SHOPS])
     };
   });
-  return json_({ ok: true, rows: rows });
+  const cs = classesSheet_(), cl = cs.getLastRow();
+  const classes = (cl > 1 ? cs.getRange(2, 1, cl - 1, 2).getValues() : []).map(function (v) {
+    return { started: v[0] instanceof Date ? v[0].toISOString() : String(v[0]), label: String(v[1] || '') };
+  });
+  return json_({ ok: true, rows: rows, classes: classes });
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -78,6 +89,18 @@ function sheet_() {
     sheet.appendRow(HEADER);
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, HEADER.length).setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function classesSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(CLASSES_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CLASSES_NAME);
+    sheet.appendRow(['Class started', 'Name']);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, 2).setFontWeight('bold');
   }
   return sheet;
 }

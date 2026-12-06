@@ -34,6 +34,11 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 .seg button:last-child { border-right: none; }
 .seg button.on { background: var(--navy); color: #fff; }
 .seg-label { font-size: 0.85rem; color: var(--muted); margin-right: 0.5rem; }
+.classbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.classbar select { font-size: 0.95rem; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; max-width: 100%; }
+.btn { padding: 0.5rem 0.9rem; background: var(--navy); color: #fff; border: none; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
+.btn:hover { background: #0f1a33; }
+.btn:disabled { opacity: 0.5; cursor: default; }
 .check { font-size: 0.9rem; color: #333; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
 
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem 1.75rem; }
@@ -83,10 +88,15 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 </header>
 <div class="container">
   <div id="setup"></div>
+  <div id="classNote"></div>
+  <div class="classbar">
+    <span class="seg-label">Class</span>
+    <select id="classSel" aria-label="Class"></select>
+    <button class="btn" id="newClassBtn">Start new class</button>
+  </div>
   <div class="controls">
     <div><span class="seg-label">Profit after</span><span class="seg" id="roundSeg"></span></div>
     <label class="check"><input type="checkbox" id="showPrices"> Show prices</label>
-    <label class="check"><input type="checkbox" id="todayOnly" checked> Today only</label>
   </div>
   <div class="card">
     <div class="title" id="title"></div>
@@ -101,12 +111,16 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 // Professor's live scoreboard. Reads every submitted round from the Google Sheet
 // (SHEET_URL in model.js), recomputes each group's sales from its prices with the
 // same model as the game, and ranks groups by accumulated profit.
+// Classes: "Start new class" records the current time in the sheet's Classes tab;
+// the scoreboard shows one class at a time (submissions from that start time up
+// to the next class's start). Nothing is ever deleted.
 // Open with ?demo to preview with made-up data.
 
 const REFRESH_MS = 10000;
 const DEMO = new URLSearchParams(location.search).has('demo');
 
-const V = { round: null, roundChosen: false, showPrices: false, todayOnly: true, rows: [], loadedAt: null, error: null };
+const V = { round: null, roundChosen: false, showPrices: false, rows: [], classes: null, classKey: null, classChosen: false,
+            loadedAt: null, error: null };
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 const money = n => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
@@ -115,22 +129,45 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 async function load() {
-  if (DEMO) { V.rows = demoRows(); V.loadedAt = new Date(); V.error = null; return; }
+  if (DEMO) { if (!V.rows.length) { V.rows = demoRows(); V.classes = demoClasses(); } V.loadedAt = new Date(); V.error = null; return; }
   if (!SHEET_URL) { V.error = 'setup'; return; }
   try {
     const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || 'bad response');
-    V.rows = out.rows; V.loadedAt = new Date(); V.error = null;
+    V.rows = out.rows; V.classes = Array.isArray(out.classes) ? out.classes : null;   // null = script not updated yet
+    V.loadedAt = new Date(); V.error = null;
   } catch (e) { V.error = String(e.message || e); }
+}
+
+// Classes as time windows: each class runs from its start until the next class starts.
+// Submissions before the first class form an extra "earlier" window.
+const when = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function classWindows() {
+  if (!V.classes) {   // old script without classes: fall back to today's submissions
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    return [{ key: 'today', name: 'Today (update the script to use classes)', from: t0.getTime(), to: Infinity }];
+  }
+  const starts = V.classes.map(c => ({ t: new Date(c.started).getTime(), label: c.label })).filter(c => !isNaN(c.t)).sort((a, b) => a.t - b.t);
+  const wins = starts.map((c, i) => ({ key: String(c.t), name: (c.label ? c.label + ' · ' : '') + 'started ' + when(c.t),
+                                       from: c.t, to: i + 1 < starts.length ? starts[i + 1].t : Infinity }));
+  const first = starts.length ? starts[0].t : Infinity;
+  if (!starts.length || V.rows.some(r => new Date(r.received).getTime() < first))
+    wins.unshift({ key: 'before', name: starts.length ? 'Before the first class' : 'All submissions (no class started yet)', from: -Infinity, to: first });
+  return wins;
+}
+function currentWindow() {
+  const wins = classWindows();
+  if (!V.classChosen || !wins.some(w => w.key === V.classKey)) V.classKey = wins[wins.length - 1].key;   // follow the latest class
+  return wins.find(w => w.key === V.classKey);
 }
 
 // One entry per group, built from its FIRST play-through (browser session).
 function groups() {
-  const today = new Date().toDateString();
+  const win = currentWindow();
   const seen = new Set();
   const rows = V.rows
-    .filter(r => !V.todayOnly || new Date(r.received).toDateString() === today)
+    .filter(r => { const t = new Date(r.received).getTime(); return t >= win.from && t < win.to; })
     .filter(r => Number.isInteger(r.group) && Number.isInteger(r.round) && r.round >= 1 && r.round <= ROUNDS && r.price > 0)
     .filter(r => !seen.has(r.id) && seen.add(r.id))
     .sort((a, b) => new Date(a.received) - new Date(b.received));
@@ -165,6 +202,14 @@ function render() {
   }
   const k = V.round;
 
+  const wins = classWindows(), win = currentWindow();
+  const sel = document.getElementById('classSel');
+  const opts = wins.slice().reverse().map(w => `<option value="${esc(w.key)}" ${w.key === win.key ? 'selected' : ''}>${esc(w.name)}</option>`).join('');
+  if (sel.innerHTML !== opts) sel.innerHTML = opts;
+  sel.value = win.key;
+  document.getElementById('newClassBtn').disabled = !DEMO && (!V.classes || !!V.error);
+  document.getElementById('newClassBtn').title = V.classes || DEMO ? '' : 'Update the script in your Google Sheet to use this (see the setup guide)';
+
   document.getElementById('roundSeg').innerHTML = Array.from({ length: ROUNDS }, (_, i) =>
     `<button data-r="${i + 1}" class="${i + 1 === k ? 'on' : ''}">Round ${i + 1}</button>`).join('');
   document.querySelectorAll('#roundSeg button').forEach(b => b.onclick = () => { V.round = +b.dataset.r; V.roundChosen = true; render(); });
@@ -192,10 +237,13 @@ function render() {
     ? `<strong>${ready.length} of ${gs.length}</strong> groups have completed round ${k}` +
       (k > 1 ? ` · rounds 1–${k}` : '')
     : '';
+  document.getElementById('classNote').innerHTML = V.classes || DEMO || V.error ? '' :
+    `<div class="setup">To separate your classes, update the script in your Google Sheet
+     (see “Updating the script” in the setup guide). Until then the scoreboard shows today's submissions.</div>`;
 
   const board = document.getElementById('board');
   if (!ready.length) {
-    board.innerHTML = `<div class="empty">${gs.length ? `No group has completed round ${k} yet.` : 'Waiting for the first results…'}</div>`;
+    board.innerHTML = `<div class="empty">${gs.length ? `No group has completed round ${k} yet.` : 'Waiting for the first results of this class…'}</div>`;
   } else {
     const lo = Math.min(0, ...ready.map(g => g.total)), hi = Math.max(0, ...ready.map(g => g.total));
     const span = (hi - lo) || 1;
@@ -255,12 +303,24 @@ function wireTips(ready, k) {
 }
 
 // ── Demo data ────────────────────────────────────────────────────────────────
+function demoClasses() {
+  const t = new Date(); t.setMinutes(0, 0, 0);
+  return [{ started: new Date(t.getTime() - 5 * 3600000).toISOString(), label: 'Morning class' },
+          { started: new Date(t.getTime() - 1 * 3600000 - 5 * 60000).toISOString(), label: 'Afternoon class' }];
+}
 function demoRows() {
   const r = rng32(12345), rows = [], start = new Date();
-  start.setHours(start.getHours() - 1);
-  const groups = Array.from({ length: 16 }, (_, i) => i + 1);
+  start.setMinutes(0, 0, 0); start.setHours(start.getHours() - 1);
+  // morning class: groups 1–10, all five rounds
+  for (let g = 1; g <= 10; g++) for (let round = 1; round <= 5; round++) {
+    const p = [11, 12, 13, 15, 10][round - 1] + Math.floor(r() * 5) - 2;
+    rows.push({ received: new Date(start.getTime() - 4 * 3600000 + (round * 8 + g) * 60000).toISOString(), group: g, round, price: p,
+                cost: costIn(round), sales: simulate(g, round + 2, p), session: 'am' + g, id: `am${g}-${round}` });
+  }
+  // afternoon class (below): groups 21–36
+  const groups = Array.from({ length: 16 }, (_, i) => i + 21);
   for (const g of groups) {
-    const done = g <= 13 ? 2 + (g % 4 === 0 ? 1 : 0) : 1;   // most groups finished round 2, a few are behind
+    const done = g <= 33 ? 2 + (g % 4 === 0 ? 1 : 0) : 1;   // most groups finished round 2, a few are behind
     let p = 9 + Math.floor(r() * 6);
     const session = 'demo' + g;
     for (let round = 1; round <= done; round++) {
@@ -269,15 +329,39 @@ function demoRows() {
                   cost: costIn(round), sales: simulate(g, round + 2, p), session, id: `${session}-${round}` });
     }
   }
-  // group 5 also tried again in another browser
-  rows.push({ received: new Date(start.getTime() + 40 * 60000).toISOString(), group: 5, round: 1, price: 13,
-              cost: 6, sales: simulate(5, 3, 13), session: 'demo5b', id: 'demo5b-1' });
+  // group 25 also tried again in another browser
+  rows.push({ received: new Date(start.getTime() + 40 * 60000).toISOString(), group: 25, round: 1, price: 13,
+              cost: 6, sales: simulate(25, 3, 13), session: 'demo25b', id: 'demo25b-1' });
   return rows;
 }
 
 // ── Wiring ───────────────────────────────────────────────────────────────────
 document.getElementById('showPrices').onchange = e => { V.showPrices = e.target.checked; render(); };
-document.getElementById('todayOnly').onchange = e => { V.todayOnly = e.target.checked; render(); };
+document.getElementById('classSel').onchange = e => {
+  const wins = classWindows();
+  V.classKey = e.target.value;
+  V.classChosen = V.classKey !== wins[wins.length - 1].key;   // picking the latest class = follow new classes again
+  V.roundChosen = false; render();
+};
+document.getElementById('newClassBtn').onclick = async () => {
+  const label = prompt('Start a new class now?\n\nThe scoreboard will show only submissions from now on. ' +
+                       'Nothing is deleted: earlier classes stay in your Google Sheet and in the Class menu.\n\n' +
+                       'Optional name for this class (e.g. "Afternoon class"):', '');
+  if (label === null) return;   // cancelled
+  const btn = document.getElementById('newClassBtn'); btn.disabled = true; btn.textContent = 'Starting…';
+  try {
+    if (DEMO) V.classes.push({ started: new Date().toISOString(), label: label.trim() });
+    else {
+      const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify({ action: 'newClass', label: label.trim() }) });
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || 'not stored');
+    }
+    V.classChosen = false; V.roundChosen = false;
+    await tick();
+  } catch (e) {
+    alert('Could not start a new class: ' + (e.message || e) + '\nPlease check your internet connection and try again.');
+  } finally { btn.textContent = 'Start new class'; render(); }
+};
 
 let busy = false;
 async function tick() {

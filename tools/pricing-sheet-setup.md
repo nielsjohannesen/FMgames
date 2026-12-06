@@ -50,11 +50,32 @@ starts sending results.
   Hovering over a group shows its round-by-round details.
 - **Preview** the scoreboard any time with made-up data:
   `…/pricing-game/scoreboard.html?demo`
-- **Before each class:** the scoreboard only shows today's submissions by default
-  (*Today only*), so test runs from earlier days don't show up. To clear the sheet
-  completely, delete all rows below the header in the *Submissions* tab.
+- **Before each class:** click **Start new class** on the scoreboard (you can give
+  it a name, e.g. *Afternoon class*). The scoreboard then shows only submissions
+  from that moment on. Nothing is deleted: earlier classes stay in the sheet, and
+  you can look at them again with the **Class** menu. The start times are stored
+  in a *Classes* tab in your sheet, so this works on any computer, and a scoreboard
+  that is already open switches to the new class by itself.
+- Use **different group numbers for each class** (e.g. 1–12 in the morning, 21–32
+  in the afternoon): the same group number always gets the same sales for the
+  same prices, so morning students could otherwise pass their data on.
 - **Groups that start again** in a new browser are marked "played 2×". Their score
   uses their first attempt, and the sheet keeps every attempt.
+
+## Updating the script
+
+When Claude changes `tools/pricing-sheet.gs`, update the copy in your sheet like this.
+The web-app address stays the same, so nothing else needs to change.
+
+1. Open your sheet → **Extensions → Apps Script**.
+2. Select all the code in the editor and delete it.
+3. Paste in the new version of `tools/pricing-sheet.gs` (on GitHub: open the file
+   and click **Copy raw file**). Click **Save**.
+4. Click **Deploy → Manage deployments**. Click the **pencil** icon (Edit).
+5. Under **Version**, choose **New version**. Click **Deploy**.
+   (If Google asks you to authorize again, allow it as before.)
+
+Do **not** use *Deploy → New deployment*: that creates a different address.
 
 ## Things to know
 
@@ -66,5 +87,3 @@ starts sending results.
   and the URL is visible in the game's code. Someone could in principle also send
   made-up rows; the scoreboard recalculates sales from the prices, so made-up
   sales figures have no effect.
-- **If you change the script later**, use **Deploy → Manage deployments → Edit
-  (pencil) → Version: New version → Deploy**, so the URL stays the same.
