@@ -35,12 +35,12 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 
 ### Mechanics
 - Groups enter a group number (1–999) AND a 4-character group code at the start.
-  Codes are switched OFF for now (`REQUIRE_CODES = false`) while the game is
-  being tuned; set it to `true` before using the game in class.
+  Codes are switched ON (`REQUIRE_CODES = true`, set on 2026-12-06 for use in class).
   Codes come from `groupCode(g)` (hash of `CODE_SALT` + group); change
   `CODE_SALT` to issue a new set. The professor gets printable slips from
-  `node tools/make-pricing-codes.js <groups> <folder>` (uses the page's own
-  function, so slips always match). Codes stop a group restarting under
+  `node tools/make-pricing-codes.js "Morning class:1-12,Afternoon class:21-32" <folder>`
+  (or just a number N for groups 1..N; one slip page per range plus an overview;
+  uses the page's own function, so slips always match). Codes stop a group restarting under
   another group's number; they are not real security (the salt is public JS)
 - They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice.
   The historical data is the SAME for every group (simulated as `HIST_GROUP = 0`);
@@ -127,8 +127,17 @@ making sense of raw data, and choices must feel final):
   should block requests to script.google.com
 - Professor plans a class break after round 2 to discuss strategies, with the
   scoreboard on the projector
-- Not built yet (postponed by the professor, likely wanted later): a pause after
-  round 2 that holds groups until the professor opens round 3 from the scoreboard
+- PAUSE before round 3 (`GATED_ROUNDS = [3]` in `model.js`): after round 2 the
+  price box is replaced by a "please wait" card (table + Copy data stay). The game
+  polls `SHEET_URL?status=1` every 5 s; the script answers
+  `{gate: {opened: [rounds opened since the latest class start]}}`. The scoreboard's
+  green "Open round 3" button POSTs `{action: 'openRound', round}` (stored in a
+  "Control" tab) and shows how many groups of the latest class are waiting, then
+  "✓ Round 3 opened at hh:mm". Starting a new class closes it again. Once a game
+  has seen the round open, it stays open (saved in localStorage as `opened`).
+  Never blocks if `SHEET_URL` is empty or the script is old (no `gate` in reply);
+  network errors keep it waiting with a "Connection problem — still trying" line.
+  The full GET also returns `control`; old script → button disabled
 - Tested locally by running `tools/pricing-sheet.gs` in Node with a fake
   SpreadsheetApp behind a local HTTP server
 
@@ -159,7 +168,6 @@ All defined in `pricing-game/model.js`:
     Sheet (`SHEET_URL` set, tested end to end on 2026-12-05 with a group-999 row).
     This cloud environment ("FMgames") allows script.google.com and
     script.googleusercontent.com so Claude can test against the sheet
-  - Pause after round 2 (see above) — postponed
   - Option to add fixed costs per shop per round
 - New games (discussed with professor):
   - A market entry / Cournot competition game

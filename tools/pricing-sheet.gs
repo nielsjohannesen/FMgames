@@ -6,15 +6,18 @@
  *
  *  - The game sends one row per submitted round (POST).
  *  - The scoreboard's "Start new class" button records the start of a class (POST).
- *  - The scoreboard reads everything back (GET).
+ *  - The scoreboard's "Open round 3" button lets paused groups continue (POST).
+ *  - The scoreboard reads everything back (GET); waiting games ask only whether
+ *    their next round is open (GET with ?status=1).
  *
  * Submitted rounds go into a tab called "Submissions", class start times into
- * a tab called "Classes". Both are created automatically. Nothing ever needs
- * deleting: the scoreboard shows one class at a time.
+ * "Classes", opened rounds into "Control". All are created automatically.
+ * Nothing ever needs deleting: the scoreboard shows one class at a time.
  */
 
 const SHEET_NAME = 'Submissions';
 const CLASSES_NAME = 'Classes';
+const CONTROL_NAME = 'Control';
 const SHOPS = 10;
 const HEADER = ['Received', 'Group', 'Round', 'Price', 'Unit cost']
   .concat(Array.from({ length: SHOPS }, (_, i) => 'Shop ' + (i + 1)))
@@ -28,6 +31,11 @@ function doPost(e) {
     if (d && d.action === 'newClass') {
       const label = typeof d.label === 'string' ? d.label.trim().slice(0, 60) : '';
       classesSheet_().appendRow([new Date(), label]);
+      return json_({ ok: true });
+    }
+    if (d && d.action === 'openRound') {
+      if (!isInt_(d.round, 1, 20)) return json_({ ok: false, error: 'bad round' });
+      controlSheet_().appendRow([new Date(), 'open round', d.round]);
       return json_({ ok: true });
     }
     const err = check_(d);
@@ -48,7 +56,15 @@ function doPost(e) {
   }
 }
 
-function doGet() {
+function doGet(e) {
+  // Light request from a waiting game: which rounds are open in the current class?
+  if (e && e.parameter && e.parameter.status) {
+    const starts = classes_().map(function (c) { return new Date(c.started).getTime(); });
+    const since = starts.length ? Math.max.apply(null, starts) : -Infinity;
+    const opened = control_().filter(function (c) { return new Date(c.time).getTime() >= since; })
+                             .map(function (c) { return c.round; });
+    return json_({ ok: true, gate: { opened: opened } });
+  }
   const sheet = sheet_();
   const last = sheet.getLastRow();
   const values = last > 1 ? sheet.getRange(2, 1, last - 1, HEADER.length).getValues() : [];
@@ -60,11 +76,21 @@ function doGet() {
       session: String(v[5 + SHOPS]), id: String(v[6 + SHOPS])
     };
   });
+  return json_({ ok: true, rows: rows, classes: classes_(), control: control_() });
+}
+
+function classes_() {
   const cs = classesSheet_(), cl = cs.getLastRow();
-  const classes = (cl > 1 ? cs.getRange(2, 1, cl - 1, 2).getValues() : []).map(function (v) {
+  return (cl > 1 ? cs.getRange(2, 1, cl - 1, 2).getValues() : []).map(function (v) {
     return { started: v[0] instanceof Date ? v[0].toISOString() : String(v[0]), label: String(v[1] || '') };
   });
-  return json_({ ok: true, rows: rows, classes: classes });
+}
+
+function control_() {
+  const cs = controlSheet_(), cl = cs.getLastRow();
+  return (cl > 1 ? cs.getRange(2, 1, cl - 1, 3).getValues() : []).map(function (v) {
+    return { time: v[0] instanceof Date ? v[0].toISOString() : String(v[0]), action: String(v[1]), round: Number(v[2]) };
+  });
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -101,6 +127,18 @@ function classesSheet_() {
     sheet.appendRow(['Class started', 'Name']);
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, 2).setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function controlSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(CONTROL_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONTROL_NAME);
+    sheet.appendRow(['Time', 'Action', 'Round']);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, 3).setFontWeight('bold');
   }
   return sheet;
 }

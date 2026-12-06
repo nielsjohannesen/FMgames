@@ -171,6 +171,10 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
 .field label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
 .field input { width: 160px; }
 .price-hint { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; }
+.wait-msg { display: flex; align-items: center; gap: 0.7rem; font-size: 1rem; color: #333; line-height: 1.45; }
+.spinner { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--navy); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
 /* ── Copy strip ── */
 .copy-strip {
@@ -234,7 +238,7 @@ const STORE_KEY = 'fmgames-pricing-v2';   // progress saved in the browser
 // start again under another group's number. Codes are computed from the
 // group number; change CODE_SALT to issue a completely new set of codes.
 // The professor's printable list is made with the same function (see CLAUDE.md).
-const REQUIRE_CODES = false;   // set to true to require group codes (off while the game is being tuned)
+const REQUIRE_CODES = true;    // groups must enter the code from their slip (set to false to switch off)
 const CODE_SALT     = 'FM-pricing-2026';
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY3479';   // no look-alikes (0/O, 1/I/L, 5/S, 2/Z, 8/B)
 function groupCode(g) {
@@ -261,7 +265,7 @@ function makeRow(type, label, price, sales, cost) {
 // ── State ────────────────────────────────────────────────────────────────────
 // Saved: group, prices, session.  There is deliberately no way to restart from the page.
 // Everything else is recomputed from the seed.
-let S = { screen: 'start', group: null, prices: [], session: null, err: null, pending: null,
+let S = { screen: 'start', group: null, prices: [], session: null, opened: [], err: null, pending: null,
           flash: null, showShops: !SHOW_FINANCIALS || window.innerWidth > 760 };
 
 const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(HIST_GROUP, i, p), COST));
@@ -271,7 +275,7 @@ const cur    = () => S.prices.length + 1;
 function save() {
   try {
     if (S.screen === 'start') localStorage.removeItem(STORE_KEY);
-    else localStorage.setItem(STORE_KEY, JSON.stringify({ screen: S.screen, group: S.group, prices: S.prices, session: S.session }));
+    else localStorage.setItem(STORE_KEY, JSON.stringify({ screen: S.screen, group: S.group, prices: S.prices, session: S.session, opened: S.opened }));
   } catch (e) { /* storage unavailable — game still works */ }
 }
 function load() {
@@ -282,6 +286,7 @@ function load() {
       S.group = d.group;
       S.prices = d.prices.filter(p => typeof p === 'number' && p > 0);
       S.session = typeof d.session === 'string' ? d.session : newSession();
+      S.opened = Array.isArray(d.opened) ? d.opened.filter(Number.isInteger) : [];
     }
   } catch (e) { /* ignore */ }
 }
@@ -332,9 +337,42 @@ if (SHEET_URL) {
   window.addEventListener('online', flushOutbox);
 }
 
+// ── Pause before a round (GATED_ROUNDS) ──────────────────────────────────────
+// Before a gated round the price box is replaced by a "please wait" card. The
+// game asks the sheet every few seconds whether the professor has opened the
+// round on the scoreboard. Once open, it stays open for this play-through.
+// The game never blocks if logging is off or the sheet script is an old
+// version without the pause (its reply then has no "gate" field).
+const GATE_POLL_MS = 5000;
+const G = { unsupported: false, problem: false, timer: null };
+
+const waiting = () => S.screen === 'game' && !!SHEET_URL && !G.unsupported &&
+                      GATED_ROUNDS.includes(cur()) && !S.opened.includes(cur());
+
+async function checkGate() {
+  if (!waiting()) return;
+  const before = G.problem;
+  try {
+    const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 'status=1&t=' + Date.now());
+    const out = await res.json();
+    G.problem = false;
+    if (!out.ok || !out.gate) { G.unsupported = true; render(); return; }   // old script: no pause
+    if (out.gate.opened.includes(cur())) {
+      S.opened.push(cur());
+      S.flash = `Round ${cur()} is open. Set your price below.`;
+      save(); render(); return;
+    }
+  } catch (e) { G.problem = true; }
+  if (G.problem !== before) render();
+}
+function watchGate() {
+  if (waiting() && !G.timer) { G.timer = setInterval(checkGate, GATE_POLL_MS); checkGate(); }
+  if (!waiting() && G.timer) { clearInterval(G.timer); G.timer = null; }
+}
+
 // ── Actions ──────────────────────────────────────────────────────────────────
 function startGame(g) {
-  Object.assign(S, { screen: 'game', group: g, prices: [], session: newSession(), err: null, pending: null, flash: null });
+  Object.assign(S, { screen: 'game', group: g, prices: [], session: newSession(), opened: [], err: null, pending: null, flash: null });
   save(); render();
 }
 
@@ -455,6 +493,7 @@ function howToPlay() {
     <li>You start with sales data from ${['one', 'two', 'three'][HIST_P.length - 1]} earlier prices (${HIST_P.map(p => price$(p)).join(' and ')}).
       Use it, and the results of each round, to work out which price earns the most profit.</li>
     <li>You have <strong>${ROUNDS} rounds</strong>. Your score is your total profit across all rounds.</li>
+    ${SHEET_URL && GATED_ROUNDS.length ? `<li>There is a short break after round ${GATED_ROUNDS[0] - 1}: round ${GATED_ROUNDS[0]} starts when your instructor opens it.</li>` : ''}
   </ol></div>`;
 }
 
@@ -524,6 +563,16 @@ function renderGame() {
     <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost this round is ${$(cost)}.</p>
   </div>`;
 
+  const waitCard = `<div class="card price-card wait-card">
+    <div class="card-title">Round ${c} of ${ROUNDS} — please wait</div>
+    <p class="wait-msg"><span class="spinner" aria-hidden="true"></span>
+      Your instructor will open round ${c} shortly. This page continues by itself — no need to refresh.</p>
+    ${costChanged ? `<div class="cost-change"><strong>Unit cost has changed.</strong>
+       From this round each unit costs <strong>${$(cost)}</strong> (previously ${$(prevCost)}).</div>` : ''}
+    ${G.problem ? `<p class="price-hint">Connection problem — still trying. Check that you are online.</p>` : ''}
+    <p class="price-hint">Meanwhile you can look at your data below.</p>
+  </div>`;
+
   const howCard = `<details class="card how-card">
     <summary>How it works</summary>${howToPlay()}
   </details>`;
@@ -538,7 +587,7 @@ function renderGame() {
   <div class="container">
     ${infoGrid([['Group', '#' + S.group], ['Unit cost', $(cost), costChanged ? 'changed' : ''], ['Round', `${c} / ${ROUNDS}`],
                 ...(SHOW_FINANCIALS ? [['Total profit', $(totProfit), pc(totProfit)]] : [])])}
-    ${flash}${priceCard}${howCard}${dataCard}
+    ${flash}${waiting() ? waitCard : priceCard}${howCard}${dataCard}
   </div>`;
 }
 
@@ -590,6 +639,8 @@ function render() {
   on('confirmBtn', 'click', () => commitPrice(S.pending));
   on('cancelBtn', 'click', () => { S.pending = null; render(); });
   on('shopTgl', 'change', e => { S.showShops = e.target.checked; render(); });
+
+  watchGate();
 
   attachCopy('cpFull', fullTSV);
   attachCopy('cpSum',  summaryTSV);

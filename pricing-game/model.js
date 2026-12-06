@@ -15,6 +15,8 @@ const COST       = 6;     // unit cost at the start (also used for the historica
 const ROUND_COST = [6, 6, 6, 10, 0];   // unit cost in game rounds 1–5 (cost shock in rounds 4 and 5)
 const SHOPS      = 10;
 const ROUNDS     = 5;
+const GATED_ROUNDS = [3];   // groups wait before these rounds until the professor opens them on the scoreboard
+                            // ([] = no pause; the pause also needs SHEET_URL and the updated sheet script)
 const HIST_P     = [7, 9];   // historical prices shown at the start (up to 3)
 const HIST_GROUP = 0;        // historical data is simulated as "group 0", so EVERY group sees the same history
                              // (its seeds cannot collide with real groups 1–999)

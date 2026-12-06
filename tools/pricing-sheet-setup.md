@@ -56,6 +56,15 @@ starts sending results.
   you can look at them again with the **Class** menu. The start times are stored
   in a *Classes* tab in your sheet, so this works on any computer, and a scoreboard
   that is already open switches to the new class by itself.
+- **Pause before round 3:** after round 2, every group sees *Please wait — your
+  instructor will open round 3 shortly* instead of the price box (they can still
+  look at and copy their data). The scoreboard shows how many groups are waiting.
+  When the discussion is over, click the green **Open round 3** button: all
+  groups continue within a few seconds, and groups that reach round 3 later go
+  straight on. Starting a new class closes round 3 again, so **remember to click
+  Start new class** before each class, or the afternoon class won't pause.
+- **Group codes:** each group needs the code from its slip to start. Claude makes
+  the printable slips for the group numbers you plan to use.
 - Use **different group numbers for each class** (e.g. 1–12 in the morning, 21–32
   in the afternoon): the same group number always gets the same sales for the
   same prices, so morning students could otherwise pass their data on.
@@ -79,6 +88,8 @@ Do **not** use *Deploy → New deployment*: that creates a different address.
 
 ## Things to know
 
+- If the sheet can't be reached, waiting groups keep waiting and see a
+  "connection problem" note; they continue as soon as the connection is back.
 - **What is collected:** time, group number, round, price, unit cost, the ten
   shop quantities, and a random ID for the browser session. No names or other
   personal data.
