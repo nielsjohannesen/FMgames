@@ -16,6 +16,8 @@ const ROUND_COST = [6, 6, 6, 10, 0];   // unit cost in game rounds 1–5 (cost s
 const SHOPS      = 10;
 const ROUNDS     = 5;
 const HIST_P     = [7, 9];   // historical prices shown at the start (up to 3)
+const HIST_GROUP = 0;        // historical data is simulated as "group 0", so EVERY group sees the same history
+                             // (its seeds cannot collide with real groups 1–999)
 
 // Optimal price = (A/B + cost) / 2:  cost 6 → $13,  cost 10 → $15,  cost 0 → $10
 // Optimal Q per shop ≈ 140 at cost 6,  profit per shop ≈ $980 per round
