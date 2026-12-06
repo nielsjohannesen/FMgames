@@ -223,7 +223,7 @@ input[type="number"]:focus, input[type="text"]:focus { border-color: var(--blue)
 </head>
 <body>
 <div id="app"></div>
-<script src="model.js"></script>
+<script src="model.js?v=3"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
 <script>
 // Demand model, costs, rounds and SHEET_URL live in model.js (shared with scoreboard.html).
 const MAX_PRICE = 500;            // highest price students may enter
