@@ -107,6 +107,10 @@ making sense of raw data, and choices must feel final):
   reported numbers); profit uses `costIn(round)`. Round selector "Profit after
   round k" (defaults to the latest round at least half the groups finished),
   "Show prices", hover = round-by-round details
+- "Split by round" (default on): each bar is stacked, one segment per round
+  (colours --r1..--r5, a validated categorical palette; segments labelled R1..R5
+  where wide enough, legend above). Gains stack right from zero, losses left;
+  the value label is the net total
 - Classes (replaced the old "Today only" filter): "Start new class" button POSTs
   `{action: 'newClass', label}`; the script appends a row to a "Classes" tab.
   GET returns `{rows, classes}`. A class = submissions from its start until the
