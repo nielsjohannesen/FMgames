@@ -124,7 +124,7 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
     <div class="notes" id="notes"></div>
   </div>
 </div>
-<script src="model.js"></script>
+<script src="model.js?v=3"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
 <script>
 // Professor's live scoreboard. Reads every submitted round from the Google Sheet
 // (SHEET_URL in model.js), recomputes each group's sales from its prices with the
@@ -230,8 +230,6 @@ function render() {
   document.getElementById('newClassBtn').disabled = !DEMO && (!V.classes || !!V.error);
   document.getElementById('newClassBtn').title = V.classes || DEMO ? '' : 'Update the script in your Google Sheet to use this (see the setup guide)';
 
-  renderGate();
-
   document.getElementById('roundSeg').innerHTML = Array.from({ length: ROUNDS }, (_, i) =>
     `<button data-r="${i + 1}" class="${i + 1 === k ? 'on' : ''}">Round ${i + 1}</button>`).join('');
   document.querySelectorAll('#roundSeg button').forEach(b => b.onclick = () => { V.round = +b.dataset.r; V.roundChosen = true; render(); });
@@ -262,6 +260,7 @@ function render() {
   document.getElementById('classNote').innerHTML = V.classes || DEMO || V.error ? '' :
     `<div class="setup">To separate your classes, update the script in your Google Sheet
      (see “Updating the script” in the setup guide). Until then the scoreboard shows today's submissions.</div>`;
+  renderGate();   // after classNote: it may add its own notice there
 
   const board = document.getElementById('board');
   document.getElementById('legend').innerHTML = V.split && ready.length && k > 1
@@ -367,8 +366,10 @@ function renderGate() {
   if (!GATED_ROUNDS.length) { box.innerHTML = ''; return; }
   const round = GATED_ROUNDS[0];
   if (!DEMO && (!V.control || V.error)) {
-    box.innerHTML = V.error ? '' : `<span class="gate" title="Update the script in your Google Sheet to use the pause (see the setup guide)">
-      <button class="btn btn-open" disabled>Open round ${round}</button></span>`;
+    box.innerHTML = V.error ? '' : `<span class="gate"><button class="btn btn-open" disabled>Open round ${round}</button></span>`;
+    if (!V.error && V.classes) document.getElementById('classNote').innerHTML = `<div class="setup">
+      <strong>The pause before round ${round} is not active yet.</strong> To use it, update the script in your
+      Google Sheet (see “Updating the script” in the setup guide). Until then groups play all rounds without waiting.</div>`;
     return;
   }
   // groups of the latest class that finished the round before and are now waiting
