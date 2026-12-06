@@ -60,6 +60,8 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   original TSV formats, which have no unit-cost column)
 - Prices at or below unit cost ask for confirmation before submitting
 - After each round a one-line confirmation that the price was recorded
+- "How it works" is shown in full on the start screen; in the game it is folded
+  (click to open) from round 1 on. End screen says just "Game complete!"
 - Progress (group + prices entered) is saved in localStorage
   (`fmgames-pricing-v2`), so a refresh doesn't lose the game
 - The sales table has a "Unit cost" column after Price (each row's own cost)

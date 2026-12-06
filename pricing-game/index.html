@@ -524,7 +524,7 @@ function renderGame() {
     <p class="price-hint">The same price applies to all ${SHOPS} shops. Unit cost this round is ${$(cost)}.</p>
   </div>`;
 
-  const howCard = `<details class="card how-card" ${S.prices.length === 0 ? 'open' : ''}>
+  const howCard = `<details class="card how-card">
     <summary>How it works</summary>${howToPlay()}
   </details>`;
 
@@ -554,7 +554,7 @@ function renderEnd() {
       ? `<div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send the <em>summary</em> to your professor.</div>
          ${infoGrid([['Group', '#' + S.group], ['Total profit', $(totProfit), pc(totProfit)],
                      ['Best price', price$(best.price)], ['Best round profit', $(best.profit), pc(best.profit)]])}`
-      : `<div class="alert alert-success"><strong>Game complete!</strong> Copy your data below and send it to your professor.</div>`}
+      : `<div class="alert alert-success"><strong>Game complete!</strong></div>`}
     <div class="card">
       <div class="card-head"><div class="card-title">Full results — all rounds</div>${shopToggle()}</div>
       ${dataTable(h, rs, false)}
