@@ -41,6 +41,9 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 .btn { padding: 0.5rem 0.9rem; background: var(--navy); color: #fff; border: none; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
 .btn:hover { background: #0f1a33; }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.gate { display: inline-flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-left: auto; font-size: 0.9rem; color: #333; }
+.btn-open { background: #15803d; } .btn-open:hover { background: #116932; }
+.gate .opened { color: #15803d; font-weight: 600; }
 .check { font-size: 0.9rem; color: #333; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
 
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem 1.75rem; }
@@ -105,6 +108,7 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
     <span class="seg-label">Class</span>
     <select id="classSel" aria-label="Class"></select>
     <button class="btn" id="newClassBtn">Start new class</button>
+    <span id="gateBox"></span>
   </div>
   <div class="controls">
     <div><span class="seg-label">Profit after</span><span class="seg" id="roundSeg"></span></div>
@@ -134,7 +138,7 @@ const REFRESH_MS = 10000;
 const DEMO = new URLSearchParams(location.search).has('demo');
 
 const V = { round: null, roundChosen: false, showPrices: false, split: true, rows: [], classes: null, classKey: null, classChosen: false,
-            loadedAt: null, error: null };
+            control: null, loadedAt: null, error: null };
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 const money = n => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
@@ -143,13 +147,14 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 async function load() {
-  if (DEMO) { if (!V.rows.length) { V.rows = demoRows(); V.classes = demoClasses(); } V.loadedAt = new Date(); V.error = null; return; }
+  if (DEMO) { if (!V.rows.length) { V.rows = demoRows(); V.classes = demoClasses(); V.control = []; } V.loadedAt = new Date(); V.error = null; return; }
   if (!SHEET_URL) { V.error = 'setup'; return; }
   try {
     const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || 'bad response');
     V.rows = out.rows; V.classes = Array.isArray(out.classes) ? out.classes : null;   // null = script not updated yet
+    V.control = Array.isArray(out.control) ? out.control : null;   // null = script without the pause
     V.loadedAt = new Date(); V.error = null;
   } catch (e) { V.error = String(e.message || e); }
 }
@@ -182,6 +187,7 @@ function groups() {
   const seen = new Set();
   const rows = V.rows
     .filter(r => { const t = new Date(r.received).getTime(); return t >= win.from && t < win.to; })
+    .filter(r => r.group !== TEST_GROUP)                                // the professor's test games
     .filter(r => Number.isInteger(r.group) && Number.isInteger(r.round) && r.round >= 1 && r.round <= ROUNDS && r.price > 0)
     .filter(r => !seen.has(r.id) && seen.add(r.id))
     .sort((a, b) => new Date(a.received) - new Date(b.received));
@@ -223,6 +229,8 @@ function render() {
   sel.value = win.key;
   document.getElementById('newClassBtn').disabled = !DEMO && (!V.classes || !!V.error);
   document.getElementById('newClassBtn').title = V.classes || DEMO ? '' : 'Update the script in your Google Sheet to use this (see the setup guide)';
+
+  renderGate();
 
   document.getElementById('roundSeg').innerHTML = Array.from({ length: ROUNDS }, (_, i) =>
     `<button data-r="${i + 1}" class="${i + 1 === k ? 'on' : ''}">Round ${i + 1}</button>`).join('');
@@ -341,6 +349,57 @@ function wireTips(ready, k) {
     };
     row.onmouseleave = () => { tip.style.display = 'none'; };
   });
+}
+
+// Pause before GATED_ROUNDS: groups wait until the round is opened here. Like the
+// game, this always refers to the LATEST class (the one being taught now).
+function latestClassStart() {
+  const ts = (V.classes || []).map(c => new Date(c.started).getTime()).filter(t => !isNaN(t));
+  return ts.length ? Math.max(...ts) : -Infinity;
+}
+function gateState(round) {
+  const since = latestClassStart();
+  const ev = (V.control || []).filter(c => c.round === round && new Date(c.time).getTime() >= since);
+  return ev.length ? new Date(ev[0].time) : null;   // when it was opened, or null
+}
+function renderGate() {
+  const box = document.getElementById('gateBox');
+  if (!GATED_ROUNDS.length) { box.innerHTML = ''; return; }
+  const round = GATED_ROUNDS[0];
+  if (!DEMO && (!V.control || V.error)) {
+    box.innerHTML = V.error ? '' : `<span class="gate" title="Update the script in your Google Sheet to use the pause (see the setup guide)">
+      <button class="btn btn-open" disabled>Open round ${round}</button></span>`;
+    return;
+  }
+  // groups of the latest class that finished the round before and are now waiting
+  const since = latestClassStart(), keep = V.classKey, chosen = V.classChosen;
+  V.classChosen = false; const gs = groups(); V.classKey = keep; V.classChosen = chosen;
+  const waitingN = gs.filter(g => g.done === round - 1).length;
+  const opened = gateState(round);
+  const html = opened
+    ? `<span class="gate"><span class="opened">✓ Round ${round} opened at ${opened.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></span>`
+    : `<span class="gate">${waitingN} group${waitingN === 1 ? '' : 's'} waiting
+       <button class="btn btn-open" id="openBtn">Open round ${round}</button></span>`;
+  if (box.innerHTML !== html) {
+    box.innerHTML = html;
+    const b = document.getElementById('openBtn'); if (b) b.onclick = () => openRound(round);
+  }
+}
+async function openRound(round) {
+  if (!confirm(`Open round ${round} for all groups of the current class?\n\nWaiting groups can then continue; groups that get there later go straight on.`)) return;
+  const b = document.getElementById('openBtn'); b.disabled = true; b.textContent = 'Opening…';
+  try {
+    if (DEMO) V.control.push({ time: new Date().toISOString(), action: 'open round', round });
+    else {
+      const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify({ action: 'openRound', round }) });
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || 'not stored');
+    }
+    await tick();
+  } catch (e) {
+    alert('Could not open round ' + round + ': ' + (e.message || e) + '\nPlease check your internet connection and try again.');
+    b.disabled = false; b.textContent = 'Open round ' + round;
+  }
 }
 
 // ── Demo data ────────────────────────────────────────────────────────────────
