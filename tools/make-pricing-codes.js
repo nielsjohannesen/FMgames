@@ -1,8 +1,8 @@
 // Printable group-code slips for the pricing game.
 //
 // Usage:  node tools/make-pricing-codes.js <groups> [output folder]
-//   <groups>  a number (groups 1..N), or ranges with optional names, e.g.
-//             "Morning class:1-12,Afternoon class:21-32"
+//   <groups>  a number (groups 1..N; default 15), or ranges with optional names,
+//             e.g. "Morning class:1-12,Afternoon class:21-32"
 // Writes pricing-game-codes.html and .pdf (one page of cut-out slips per range,
 // plus an overview). Do NOT commit the output: the codes should stay private.
 //
@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const spec = process.argv[2] || '100';
+const spec = process.argv[2] || '15';
 const OUT = path.resolve(process.argv[3] || '.') + '/';   // output folder (must exist)
 const ranges = /^\d+$/.test(spec)
   ? [{ name: '', from: 1, to: +spec }]
@@ -33,10 +33,13 @@ const ranges = /^\d+$/.test(spec)
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   const section = (r, i) => `<section class="${i ? 'page' : ''}">
     <h1>Pricing Game — group codes${r.name ? ' · ' + esc(r.name) : ''} (keep private)</h1>
-    <p>Groups ${r.from}–${r.to}. Cut along the dashed lines and give each group its slip. Students enter the group number and code on the start screen. Codes are not case-sensitive.</p>
+    <p>Groups ${r.from}–${r.to}. Cut along the dashed lines and give each group its slip. Students enter the group number and code on the start screen. Codes are not case-sensitive.
+       The same slips can be used in every class: each group can play once per class, and <em>Start new class</em> on the scoreboard resets this.</p>
     <div class="slips">${r.codes.map(([g, c]) => `<div class="slip"><div class="t">Pricing Game</div><div class="g">Group ${g}</div><div class="c">${c}</div></div>`).join('')}</div>
   </section>`;
-  const overview = `<section class="page"><h1>Overview</h1>${ranges.map(r => `<h2>${esc(r.name || 'Groups')} (${r.from}–${r.to})</h2>
+  const testCode = await p.evaluate(() => typeof TEST_GROUP === 'number' ? [TEST_GROUP, groupCode(TEST_GROUP)] : null);
+  const overview = `<section class="page"><h1>Overview</h1>${testCode ? `<p>Your own test group: <strong>group ${testCode[0]}, code ${testCode[1]}</strong>
+    (can start over any time, never shown on the scoreboard).</p>` : ''}${ranges.map(r => `<h2>${esc(r.name || 'Groups')} (${r.from}–${r.to})</h2>
     <div class="cols">${r.codes.map(([g, c]) => `<div>${String(g).padStart(3, ' ')}  ${c}</div>`).join('')}</div>`).join('')}</section>`;
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Pricing Game — group codes</title><style>
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin:1.5cm;color:#1a2744}

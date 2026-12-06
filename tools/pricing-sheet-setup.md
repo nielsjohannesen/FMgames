@@ -56,20 +56,22 @@ starts sending results.
   you can look at them again with the **Class** menu. The start times are stored
   in a *Classes* tab in your sheet, so this works on any computer, and a scoreboard
   that is already open switches to the new class by itself.
-- **Pause before round 3:** after round 2, every group sees *Please wait — your
-  instructor will open round 3 shortly* instead of the price box (they can still
-  look at and copy their data). The scoreboard shows how many groups are waiting.
-  When the discussion is over, click the green **Open round 3** button: all
-  groups continue within a few seconds, and groups that reach round 3 later go
-  straight on. Starting a new class closes round 3 again, so **remember to click
-  Start new class** before each class, or the afternoon class won't pause.
-- **Group codes:** each group needs the code from its slip to start. Claude makes
-  the printable slips for the group numbers you plan to use.
-- Use **different group numbers for each class** (e.g. 1–12 in the morning, 21–32
-  in the afternoon): the same group number always gets the same sales for the
-  same prices, so morning students could otherwise pass their data on.
-- **Groups that start again** in a new browser are marked "played 2×". Their score
-  uses their first attempt, and the sheet keeps every attempt.
+- **Pause before round 4:** groups play rounds 1–3 at their own pace. After
+  round 3 they see *Please wait — your instructor will open round 4 shortly*
+  instead of the price box (they can still look at and copy their data; the new
+  unit cost is not shown yet). The scoreboard shows how many groups are waiting.
+  When the discussion is over, click the green **Open round 4** button: all
+  groups continue within a few seconds. Groups that only finished round 2 play
+  round 3 and go straight on.
+- **Group codes:** use the same slips (groups 1–15) in every class. Each group
+  can play once per class: entering its number and code on another device
+  continues its game where it left off, so starting over to redo choices is
+  impossible.
+- **Start new class before each class.** This resets the groups (group 1 can start
+  a fresh game with the same code) and closes round 4 again. If you forget it, the
+  afternoon's group 1 would land in the morning's finished game.
+- **Your own test group:** group **999**, code **AAAA**. It can start over any
+  time and never appears on the scoreboard.
 
 ## Updating the script
 

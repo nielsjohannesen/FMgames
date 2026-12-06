@@ -37,11 +37,24 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 - Groups enter a group number (1–999) AND a 4-character group code at the start.
   Codes are switched ON (`REQUIRE_CODES = true`, set on 2026-12-06 for use in class).
   Codes come from `groupCode(g)` (hash of `CODE_SALT` + group); change
-  `CODE_SALT` to issue a new set. The professor gets printable slips from
-  `node tools/make-pricing-codes.js "Morning class:1-12,Afternoon class:21-32" <folder>`
-  (or just a number N for groups 1..N; one slip page per range plus an overview;
-  uses the page's own function, so slips always match). Codes stop a group restarting under
-  another group's number; they are not real security (the salt is public JS)
+  `CODE_SALT` to issue a new set. The professor uses ONE set of slips, groups
+  1–15 (12 + 3 spares), in every class: `node tools/make-pricing-codes.js 15 <folder>`
+  (also accepts named ranges like "Morning:1-12,Afternoon:21-32"; the overview page
+  lists the test group; uses the page's own function, so slips always match).
+  Codes are not real security (the salt is public JS)
+- ONE GAME PER GROUP PER CLASS, ON ANY DEVICE (professor's choice): at the start
+  the game asks the sheet (`?status=1&group=N`) which rounds the group already
+  submitted in the current class and continues from there ("Welcome back"), on
+  any device; starting over is impossible. The script refuses a second
+  submission of a round a group already has in this class (`{conflict:true}`);
+  the losing device then reloads the group's choices. "Start new class" resets
+  everything: a saved game from an earlier class returns to the start screen,
+  and outbox items carry `classId`, so late ones from an earlier class are
+  dropped (`{stale:true}`). If the sheet can't be reached at the start, the group
+  can't start (error message, try again). Old script (no `classId`) → as before
+- TEST GROUP `TEST_GROUP = 999`, code AAAA (special case in `groupCode`): always
+  starts fresh, has a "Start over" bar, never on the scoreboard, not subject to
+  the one-game rule; it does pause like everyone else
 - They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice.
   The historical data is the SAME for every group (simulated as `HIST_GROUP = 0`);
   professor's requirement. The professor chose to KEEP this exact draw: averages
@@ -88,20 +101,19 @@ making sense of raw data, and choices must feel final):
 - Noise is pseudo-random, seeded by (group number, round, shop):
   seed = (group × 100 + roundIdx) × 1000 + shop + 1. So the same group entering
   the same prices always gets the same sales — also across classes. Professor
-  is fine with this; advice is to use different group-number ranges for the
-  morning and afternoon class (e.g. 1–12 and 21–32) so data can't be passed on.
+  is fine with this and reuses groups 1–12 in every class (decided 2026-12-06).
   The noise draw does not depend on the price
 
 ### Results logging and scoreboard
 - Each submitted round is POSTed (as text/plain JSON, no CORS preflight) to the
   professor's Google Apps Script web app (`SHEET_URL` in `model.js`). Empty
-  `SHEET_URL` = logging off. Fields: game, id (`session-round`), session, group,
-  round, price, cost, sales[10], sentAt
+  `SHEET_URL` = logging off. Fields: game, id (`session-round-random`, unique
+  per device), session, group, round, price, cost, sales[10], sentAt, classId
 - The game keeps unsent rounds in a localStorage outbox
   (`fmgames-pricing-outbox`) and retries every 15 s / when back online. The
   script ignores repeated submission IDs and rejects malformed data
-- A "session" is one play-through in one browser; a new session per new game.
-  Two sessions for the same group = the group started again
+- A "session" is one group's play-through in a class; a device that continues a
+  group's game takes over its session
 - Scoreboard reads all rows (GET) every 10 s; uses each group's FIRST session;
   recomputes sales from group + price with `simulate()` (trusts prices, not
   reported numbers); profit uses `costIn(round)`. Round selector "Profit after
@@ -125,15 +137,17 @@ making sense of raw data, and choices must feel final):
 - TESTING: never send test data to the real sheet. `model.js` holds the real
   `SHEET_URL`; local test servers must replace it (regex), and test browsers
   should block requests to script.google.com
-- Professor plans a class break after round 2 to discuss strategies, with the
-  scoreboard on the projector
-- PAUSE before round 3 (`GATED_ROUNDS = [3]` in `model.js`): after round 2 the
+- Professor plans a class break after ~20 min of play to discuss strategies,
+  with the scoreboard on the projector. Groups should have done at least round 2,
+  round 3 if they like (professor wants that flexibility)
+- PAUSE before round 4 (`GATED_ROUNDS = [4]` in `model.js`): after round 3 the
   price box is replaced by a "please wait" card (table + Copy data stay). The game
   polls `SHEET_URL?status=1` every 5 s; the script answers
   `{gate: {opened: [rounds opened since the latest class start]}}`. The scoreboard's
-  green "Open round 3" button POSTs `{action: 'openRound', round}` (stored in a
+  green "Open round 4" button POSTs `{action: 'openRound', round}` (stored in a
   "Control" tab) and shows how many groups of the latest class are waiting, then
-  "✓ Round 3 opened at hh:mm". Starting a new class closes it again. Once a game
+  "✓ Round 4 opened at hh:mm". While waiting, the round-4 cost ($10) is NOT
+  shown yet (info box shows the old cost); it appears once the round is open. Starting a new class closes it again. Once a game
   has seen the round open, it stays open (saved in localStorage as `opened`).
   Never blocks if `SHEET_URL` is empty or the script is old (no `gate` in reply);
   network errors keep it waiting with a "Connection problem — still trying" line.
