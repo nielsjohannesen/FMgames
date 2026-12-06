@@ -42,7 +42,9 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   `node tools/make-pricing-codes.js <groups> <folder>` (uses the page's own
   function, so slips always match). Codes stop a group restarting under
   another group's number; they are not real security (the salt is public JS)
-- They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice
+- They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice.
+  The historical data is the SAME for every group (simulated as `HIST_GROUP = 0`);
+  professor's requirement
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
 - MINIMAL INFORMATION MODE (`SHOW_FINANCIALS = false`, professor's choice):
   students see only the price, the unit cost and the units sold in each shop.
@@ -75,8 +77,12 @@ making sense of raw data, and choices must feel final):
   amber unit-cost box)
 - Profit-maximising price = (20 + cost) / 2: $13 at cost 6 (~140 units/shop,
   ~$980 profit/shop/round), $15 at cost 10, $10 at cost 0
-- Noise is seeded by (group number, round, shop) so results are reproducible:
-  the same group entering the same prices always gets the same sales
+- Noise is pseudo-random, seeded by (group number, round, shop):
+  seed = (group × 100 + roundIdx) × 1000 + shop + 1. So the same group entering
+  the same prices always gets the same sales — also across classes. Professor
+  is fine with this; advice is to use different group-number ranges for the
+  morning and afternoon class (e.g. 1–12 and 21–32) so data can't be passed on.
+  The noise draw does not depend on the price
 
 ### Results logging and scoreboard
 - Each submitted round is POSTed (as text/plain JSON, no CORS preflight) to the

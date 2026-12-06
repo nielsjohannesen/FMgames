@@ -264,7 +264,7 @@ function makeRow(type, label, price, sales, cost) {
 let S = { screen: 'start', group: null, prices: [], session: null, err: null, pending: null,
           flash: null, showShops: !SHOW_FINANCIALS || window.innerWidth > 760 };
 
-const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(S.group, i, p), COST));
+const hist   = () => HIST_P.map((p, i) => makeRow('hist', 'Historical', p, simulate(HIST_GROUP, i, p), COST));
 const rounds = () => S.prices.map((p, i) => makeRow('round', `Round ${i + 1}`, p, simulate(S.group, 3 + i, p), costIn(i + 1)));
 const cur    = () => S.prices.length + 1;
 
