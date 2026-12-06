@@ -44,7 +44,11 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   another group's number; they are not real security (the salt is public JS)
 - They see historical sales data at 2 pre-set prices ($7, $9) — professor's choice.
   The historical data is the SAME for every group (simulated as `HIST_GROUP = 0`);
-  professor's requirement
+  professor's requirement. The professor chose to KEEP this exact draw: averages
+  284.2 units/shop at $7 and 212.5 at $9 (true 260 and 220), i.e. a misleadingly
+  steep implied slope (−35.85 vs −20) pointing to ~$10.50 instead of $13.
+  Don't change `HIST_GROUP`, `HIST_P`, `A`, `B`, `NOISE_SD` or the seed formula
+  without asking — any of these would change the history
 - Over 5 rounds they set one price → all 10 shops simulate sales independently
 - MINIMAL INFORMATION MODE (`SHOW_FINANCIALS = false`, professor's choice):
   students see only the price, the unit cost and the units sold in each shop.
