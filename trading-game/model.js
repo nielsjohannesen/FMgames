@@ -4,8 +4,8 @@
 
 // ── Where trades are sent ────────────────────────────────────────────────────
 // The address of the professor's Google Sheet web app for THIS game
-// (see tools/trading-sheet-setup.md). Empty = not connected yet.
-const SHEET_URL = '';
+// (see tools/trading-sheet-setup.md). Empty = not connected.
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwUhwRF2pVmOV4yhz_X8we1CxW_bjrketxHmTD3SKan-hAag5MYrwV0istHG2VxrfRX/exec';
 
 // ── Portfolios ───────────────────────────────────────────────────────────────
 const SHARES       = 3;     // shares each student starts with
