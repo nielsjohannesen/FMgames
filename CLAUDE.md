@@ -220,7 +220,7 @@ trade (price vs time since trading started) and dings for each one.
   (Start/Stop trading on the board)
 - Student page shows alias, cash, shares, value of shares, total wealth, gain vs
   $300, own trades; valuation itself behind "Show my valuation" (10 s). Polls the
-  sheet every 3 s while waiting, 8 s otherwise; re-rendering keeps typed input.
+  sheet every 3 s while waiting, 15 s otherwise (Apps Script concurrency); re-rendering keeps typed input.
   Code + class remembered in localStorage (`fmgames-trading-v1`); a new class sends
   the browser back to log-in
 - Board polls every 3 s; Web Audio ding per new trade (max 6 per refresh; needs a
@@ -231,8 +231,10 @@ trade (price vs time since trading started) and dings for each one.
   trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.
   the partner's mismatching version, aliases in class for autocomplete). Class ids
   are "C<ms>" (never date-like); code column is text-formatted
-- `SHEET_URL` in `trading-game/model.js` is EMPTY until the professor sets up the
-  sheet (setup guide). Same testing rule as the pricing game: local stand-in only
+- `SHEET_URL` in `trading-game/model.js` is set to the professor's trading sheet
+  (connected 2026-12-07; live test with TestA/TestB only: 1 share at $40, confirmed;
+  each POST takes 2–3 s). Same testing rule as the pricing game: local stand-in
+  only; the real sheet may only be touched with the test traders
 
 ## To do
 - Polish the pricing game:
@@ -243,7 +245,7 @@ trade (price vs time since trading started) and dings for each one.
     This cloud environment ("FMgames") allows script.google.com and
     script.googleusercontent.com so Claude can test against the sheet
   - Option to add fixed costs per shop per round
-- Trading game: connect the professor's sheet (`SHEET_URL`), debrief view later
+- Trading game: debrief view (supply/demand, efficiency) — postponed
 - New games (discussed with professor):
   - A market entry / Cournot competition game
   - A bargaining / negotiation game

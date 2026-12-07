@@ -106,7 +106,7 @@ details.card[open] summary { margin-bottom: 0.8rem; }
 </head>
 <body>
 <div id="app"></div>
-<script src="model.js?v=1"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
+<script src="model.js?v=2"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
 <script>
 // Trading game — student page.
 // The Google Sheet (SHEET_URL in model.js) is the exchange: it hands out the
@@ -114,7 +114,7 @@ details.card[open] summary { margin-bottom: 0.8rem; }
 // have recorded it. This page only shows what the sheet says.
 
 const STORE_KEY = 'fmgames-trading-v1';    // remembers the code (and class) in this browser
-const POLL_WAITING_MS = 3000, POLL_IDLE_MS = 8000;
+const POLL_WAITING_MS = 3000, POLL_IDLE_MS = 15000;
 
 let S = { screen: 'start', code: null, alias: null, test: false, classId: null,
           me: null, roster: [], trading: null, flash: null, err: null, busy: false, showVal: false };
