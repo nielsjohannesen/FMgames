@@ -21,7 +21,7 @@
   --loss: #dc2626;         /* scoreboard: made a loss */
   --zero: #9ca3af;         /* scoreboard: no change */
   --supply: #257de0;       /* debrief: supply (categorical slot 1) */
-  --demand: #f47230;       /* debrief: demand (categorical slot 2) */
+  --demand: #dc2626;       /* debrief: demand (red, professor's choice) */
   --surplus: #00b894;      /* debrief: potential gains from trade (slot 3) */
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -397,8 +397,8 @@ function drawDebrief(vals) {
 
   const texts = [
     ['Your valuations', `Each of you received a valuation between ${money(vals[0])} and ${money(vals[n - 1])}.`],
-    ['The supply curve', 'Ordering the valuations in ascending order yields the supply curve: at every price, it shows the number of shares held by individuals whose valuation is lower than the price and who should therefore be willing to sell.'],
-    ['The demand curve', 'Ordering the valuations in descending order yields the demand curve: at every price, it shows the number of shares that can be bought by individuals whose valuations are higher than the price and who should therefore be willing to buy.'],
+    ['The supply curve', 'Ordering the valuations in ascending order yields the supply curve: at every price, it shows the number of shares held by individuals whose valuation is lower than the price, i.e. the number of shares we expect will be supplied to the market.'],
+    ['The demand curve', 'Ordering the valuations in descending order yields the demand curve: at every price, it shows the number of shares that can be bought by individuals whose valuations are higher than the price, i.e. the number of shares we expect will be demanded in the market.'],
     ['Predicted equilibrium', 'The market is in equilibrium at the intersection of the demand and supply curve: the price at which the quantity supplied equals the quantity demanded.'],
     ['Potential gains from trade', 'When the price at which a seller is willing to sell is lower than the price at which a buyer is willing to buy, the difference is a potential gain from trade.']
   ];
@@ -459,15 +459,16 @@ function drawDebrief(vals) {
   const asc = vals, desc = vals.slice().reverse();
   const supplyLine = `<polyline class="stair" stroke="var(--supply)" points="${stair(asc)}"/>`;
   const demandLine = `<polyline class="stair" stroke="var(--demand)" points="${stair(desc)}"/>`;
-  const sLabel = `<text class="lbl" x="${x(Q) - 6}" y="${y(asc[n - 1]) - 10}" text-anchor="end" style="fill:var(--supply)">Supply = marginal cost</text>`;
-  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 10}" style="fill:var(--demand)">Demand = marginal willingness to pay</text>`;
+  // Interpretation labels, from step 4 on: demand above its curve, supply below its curve, both on the left
+  const sLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(asc[0]) + 24}" style="fill:var(--supply)">The supply curve traces out the sellers’ marginal cost</text>`;
+  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 10}" style="fill:var(--demand)">The demand curve traces out the buyers’ marginal willingness to pay</text>`;
   const pMid = (e.lo + e.hi) / 2;
   // the predicted price: one horizontal line across the whole chart (professor's choice: no quantity line)
   const guides = `<line class="guide" x1="${m.l}" x2="${W - m.r}" y1="${y(pMid)}" y2="${y(pMid)}"/>
       <text class="lbl" x="${W - m.r - 6}" y="${y(pMid) + 21}" text-anchor="end">Predicted price: ${priceText(e)}</text>`;
   let over = '';
-  if (step === 1) over = supplyLine + sLabel;
-  if (step === 2) over = demandLine + dLabel;
+  if (step === 1) over = supplyLine;
+  if (step === 2) over = demandLine;
   if (step >= 3) over = supplyLine + demandLine + sLabel + dLabel + guides;
   document.getElementById('dbOver').innerHTML = over ? `<g class="over">${over}</g>` : '';
 

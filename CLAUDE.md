@@ -257,12 +257,14 @@ trade (price vs time since trading started) and dings for each one.
   offered"), 3 "The demand curve" (descending; "Number of shares wanted"), 4 "Predicted equilibrium" (both curves + ONE dashed horizontal line across
   the whole chart, labelled "Predicted price: $P"; no quantity line, no dot), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
   QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
-  professor. Curve labels: "Supply = marginal cost", "Demand = marginal willingness to pay".
+  professor. Steps 2–3 have no curve labels; from step 4 on: "The demand curve traces out the
+  buyers' marginal willingness to pay" (above the demand curve, left) and "The supply curve
+  traces out the sellers' marginal cost" (below the supply curve, left).
   Convention (professor's choice): each student supplies SHARES shares and demands at most
   SHARES more, so each valuation is a step 3 shares wide; `equilibrium()` finds the crossing
   (63 balanced students → $40, 90 shares). Bars are created once and moved with CSS
   transforms so steps animate; the 3-s refresh doesn't redraw unless the step or size
-  changes. Colours: supply slot 1 blue, demand slot 2 orange, gains slot 3 green. `?demo`
+  changes. Colours: supply blue, demand RED (professor's choice), gains green. `?demo`
   works (63 valuations from VAL_CYCLE)
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
