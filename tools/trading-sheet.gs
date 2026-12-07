@@ -74,7 +74,11 @@ function doGet(e) {
   const t = trading_(cls);
   const out = { ok: true, classId: cls, classes: rows_('Classes').map(function (c) { return { started: iso_(c['Class started']), label: String(c.Name || '') }; }),
                 trading: t, traders: players.length, waiting: waiting.length, trades: trades };
-  if (t.state === 'closed') out.scores = scores_(players, cls);   // only once trading has ended
+  if (t.state === 'closed') {   // only once trading has ended
+    out.scores = scores_(players, cls);
+    // for the debrief: everyone's valuation, sorted (no aliases, no log-in order)
+    out.valuations = players.map(function (q) { return Number(q.Valuation); }).sort(function (a, b) { return a - b; });
+  }
   return json_(out);
 }
 

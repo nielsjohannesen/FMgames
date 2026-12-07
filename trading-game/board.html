@@ -20,6 +20,9 @@
   --gain: #16a34a;         /* scoreboard: made a gain */
   --loss: #dc2626;         /* scoreboard: made a loss */
   --zero: #9ca3af;         /* scoreboard: no change */
+  --supply: #257de0;       /* debrief: supply (categorical slot 1) */
+  --demand: #f47230;       /* debrief: demand (categorical slot 2) */
+  --surplus: #00b894;      /* debrief: potential gains from trade (slot 3) */
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; }
@@ -81,6 +84,22 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 .podium .g { font-size: 1rem; font-weight: 600; color: #15803d; font-variant-numeric: tabular-nums; }
 .legend .sq { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
 .hidden { display: none !important; }
+/* Debrief: step-through from valuations to supply, demand and equilibrium */
+.db-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.db-nav { display: flex; align-items: center; gap: 0.5rem; }
+.db-nav .n { font-size: 0.9rem; color: var(--muted); margin: 0 0.3rem; font-variant-numeric: tabular-nums; }
+.db-text { font-size: 1.1rem; line-height: 1.5; color: #333; margin: 0.35rem 0 0.5rem; max-width: 62rem; min-height: 3.3em; }
+#dbChart { width: 100%; height: 58vh; min-height: 320px; display: block; }
+#dbChart text { font-size: 13px; fill: #555; font-variant-numeric: tabular-nums; }
+#dbChart .ax-title { font-size: 13px; fill: var(--muted); }
+#dbChart .vb { transition: transform 0.9s ease, fill 0.6s, opacity 0.6s; }
+#dbChart .over { animation: fadein 0.6s ease 0.6s both; }
+#dbChart .lbl { font-size: 15px; font-weight: 700; }
+#dbChart .stair { fill: none; stroke-width: 3; stroke-linejoin: round; }
+#dbChart .guide { stroke: #1a1a1a; stroke-width: 1.5; stroke-dasharray: 5 5; }
+#dbChart .actual { stroke: var(--navy); stroke-width: 2.5; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #dbChart .vb { transition: none; } #dbChart .over { animation: none; } }
 
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } .stat .val { font-size: 1.4rem; } header { padding: 0.75rem 1rem; } }
 </style>
@@ -97,6 +116,7 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
     <button class="btn btn-go" id="tradeBtn">Start trading</button>
     <span class="state" id="state"></span>
     <button class="btn hidden" id="scoreBtn">Show scoreboard</button>
+    <button class="btn hidden" id="debriefBtn">Debrief</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="eqChk"> <span id="eqLbl">Show predicted equilibrium</span></label>
     <label class="check"><input type="checkbox" id="soundChk" checked> Sound</label>
@@ -109,6 +129,14 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
     <svg id="chart" role="img" aria-label="Trading prices over time"></svg>
     <div class="empty-msg" id="emptyMsg"></div>
     <div class="tip" id="tip"></div>
+  </div>
+  <div class="card hidden" id="debriefCard">
+    <div class="db-head">
+      <div class="title" id="dbTitle"></div>
+      <div class="db-nav"><button class="btn" id="dbBack">← Back</button><span class="n" id="dbN"></span><button class="btn" id="dbNext">Next →</button></div>
+    </div>
+    <div class="db-text" id="dbText"></div>
+    <svg id="dbChart" role="img" aria-label="Valuations, supply and demand"></svg>
   </div>
   <div class="card hidden" id="scoreCard">
     <div class="title" style="margin-bottom:.6rem">Scoreboard</div>
@@ -129,7 +157,7 @@ const REFRESH_MS = 1000;
 const DEMO = new URLSearchParams(location.search).has('demo');
 // (the label deliberately doesn't say $40: students don't know the distribution of valuations)
 
-const V = { data: null, error: null, loadedAt: null, seen: null, showEq: false, sound: true, busy: false, view: 'prices' };
+const V = { data: null, error: null, loadedAt: null, seen: null, showEq: false, sound: true, busy: false, view: 'prices', step: 0 };
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 async function load() {
@@ -190,15 +218,24 @@ function render() {
   se.textContent = state === 'open' ? '● Trading is open' : state === 'closed' ? 'Trading has ended' : 'Trading has not started';
 
   // Scoreboard: offered once trading has ended (the sheet only sends scores then)
+  // Scoreboard and debrief: offered once trading has ended (the sheet only sends the data then)
   const canScore = state === 'closed' && Array.isArray(d.scores);
-  if (!canScore) V.view = 'prices';
-  const sb = document.getElementById('scoreBtn');
+  const canDebrief = state === 'closed' && Array.isArray(d.valuations) && d.valuations.length > 0;
+  if ((V.view === 'scores' && !canScore) || (V.view === 'debrief' && !canDebrief)) V.view = 'prices';
+  const sb = document.getElementById('scoreBtn'), db = document.getElementById('debriefBtn');
+  const update = 'Update the Google Sheet script to use this (see the setup guide)';
   sb.classList.toggle('hidden', state !== 'closed');
   sb.disabled = !canScore;
-  sb.title = canScore ? '' : 'Update the Google Sheet script to show the scoreboard (see the setup guide)';
+  sb.title = canScore ? '' : update;
   sb.textContent = V.view === 'scores' ? 'Show price chart' : 'Show scoreboard';
-  document.getElementById('priceCard').classList.toggle('hidden', V.view === 'scores');
+  db.classList.toggle('hidden', state !== 'closed');
+  db.disabled = !canDebrief;
+  db.title = canDebrief ? '' : Array.isArray(d.valuations) ? 'No students in this class' : update;
+  db.textContent = V.view === 'debrief' ? 'Show price chart' : 'Debrief';
+  document.getElementById('priceCard').classList.toggle('hidden', V.view !== 'prices');
   document.getElementById('scoreCard').classList.toggle('hidden', V.view !== 'scores');
+  document.getElementById('debriefCard').classList.toggle('hidden', V.view !== 'debrief');
+  document.getElementById('stats').classList.toggle('hidden', V.view === 'debrief');   // no spoilers during the debrief
 
   const trades = d.trades.slice().sort((a, b) => new Date(a.time) - new Date(b.time));
   const prices = trades.map(t => t.price), last10 = prices.slice(-10);
@@ -218,7 +255,9 @@ function render() {
     ['Average, last 10 trades', last10.length ? money(Math.round(last10.reduce((a, b) => a + b, 0) / last10.length * 100) / 100) : '–']
   ]).map(([l, v]) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('');
 
-  if (V.view === 'scores') drawScores(sc); else drawChart(trades, d.trading.startedAt, state);
+  if (V.view === 'scores') drawScores(sc);
+  else if (V.view === 'debrief') drawDebrief(d.valuations, trades);
+  else drawChart(trades, d.trading.startedAt, state);
   document.getElementById('note').textContent = d.waiting ? `${d.waiting} trade${d.waiting === 1 ? '' : 's'} waiting for the other side to confirm.` : '';
 
   // sound for trades we haven't seen yet (not for the ones already there when the board opened)
@@ -333,6 +372,137 @@ function drawScores(sc) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// ── Debrief ──────────────────────────────────────────────────────────────────
+// Steps from the class's valuations to supply, demand and the predicted equilibrium.
+// Simple convention (professor's choice): every student offers their SHARES shares and
+// wants at most SHARES more, so each valuation is one step SHARES shares wide.
+const DB_STEPS = 6;
+let DB = { sig: null, rects: [] };
+function equilibrium(vals) {   // vals sorted ascending
+  const asc = vals, desc = vals.slice().reverse(), n = vals.length;
+  let k = 0;
+  while (k < n && desc[k] > asc[k]) k++;   // steps where a buyer values a share more than a seller
+  const lo = Math.max(k > 0 ? asc[k - 1] : 0, k < n ? desc[k] : 0);
+  const hi = Math.min(k > 0 ? desc[k - 1] : Infinity, k < n ? asc[k] : Infinity);
+  return { k, q: k * SHARES, lo, hi: isFinite(hi) ? hi : lo };
+}
+const priceText = e => e.lo === e.hi ? money(e.lo) : `${money(e.lo)}–${money(e.hi)}`;
+
+function drawDebrief(vals, trades) {
+  const svg = document.getElementById('dbChart');
+  const W = svg.clientWidth || 900, H = svg.clientHeight || 420;
+  const m = { l: 56, r: 24, t: 20, b: 46 };
+  const n = vals.length, Q = n * SHARES, e = equilibrium(vals), step = V.step;
+  const sharesTraded = trades.reduce((s, t) => s + t.shares, 0);
+  const last10 = trades.slice(-10).map(t => t.price);
+  const avg = last10.length ? Math.round(last10.reduce((a, b) => a + b, 0) / last10.length * 100) / 100 : null;
+  const avgWhat = trades.length === 1 ? 'Price of the only trade' : trades.length <= 10 ? `Average price of all ${trades.length} trades` : 'Average price of the last 10 trades';
+  const yMax = 60;
+  const x = q => m.l + (W - m.l - m.r) * q / Q, y = p => m.t + (H - m.t - m.b) * (1 - p / yMax);
+
+  const texts = [
+    ['Your valuations', `Each bar is one student's private valuation of a share, in no particular order. ${n} students, valuations from ${money(vals[0])} to ${money(vals[n - 1])}.`],
+    ['Supply: the sellers’ marginal cost', `Order the valuations from lowest to highest; each student owns ${SHARES} shares. Selling a share costs its owner what it is worth to them, so the cheapest shares to supply come from those who value them least. The curve shows the cost of supplying one more share.`],
+    ['Demand: marginal willingness to pay', `Now from highest to lowest; each student would buy up to ${SHARES} more shares. The most eager buyers come first, and each extra share goes to the next buyer, who is willing to pay a little less.`],
+    ['The predicted equilibrium', `Supply and demand cross at <strong>${priceText(e)}</strong>. Students who value a share below that price should sell, those above it should buy: about <strong>${e.q} shares</strong> should change hands.`],
+    ['The potential gains from trade', `For every share up to the crossing, the buyer values it more than the seller. Moving these shares from low to high valuations creates value: the shaded area is the most the market can gain from trade.`],
+    ['What actually happened', trades.length ? `${avgWhat}: <strong>${money(avg)}</strong> (predicted ${priceText(e)}). Shares traded: <strong>${sharesTraded}</strong> (predicted about ${e.q}).` : 'There were no trades in this class.']
+  ];
+  document.getElementById('dbTitle').textContent = `${step + 1}. ${texts[step][0]}`;
+  document.getElementById('dbText').innerHTML = texts[step][1];
+  document.getElementById('dbN').textContent = `${step + 1} / ${DB_STEPS}`;
+  document.getElementById('dbBack').disabled = step === 0;
+  document.getElementById('dbNext').disabled = step === DB_STEPS - 1;
+
+  // The bars are created once per class (and size) and then moved, so steps animate
+  const sig = [W, H, vals.join(',')].join('|');
+  if (DB.sig !== sig) {
+    DB.sig = sig;
+    let g = '';
+    for (let p = 0; p <= yMax; p += 10)
+      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/><text x="${m.l - 10}" y="${y(p) + 4}" text-anchor="end">$${p}</text>`;
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/>`;
+    g += `<text class="ax-title" id="dbXT" x="${(m.l + W - m.r) / 2}" y="${H - 8}" text-anchor="middle"></text><g id="dbTicks"></g>`;
+    g += `<g id="dbArea"></g>` + vals.map((_, i) => `<rect class="vb" data-i="${i}" width="1" height="1"/>`).join('') + `<g id="dbOver"></g>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = g;
+    DB.rects = [...svg.querySelectorAll('rect.vb')];
+    DB.lastStep = null;
+  }
+  if (DB.lastStep === step) return;   // nothing new to draw (the board refreshes every few seconds)
+  DB.lastStep = step;
+
+  // Where each student's bar goes: shuffled (fixed order), ascending, or descending
+  let r = 12345;
+  const rand = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const shuffled = vals.map((_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  const slot = new Array(n);
+  vals.forEach((_, i) => slot[i] = step === 0 ? shuffled.indexOf(i) : step === 2 ? n - 1 - i : i);
+  const gap = step === 0 ? 0.22 : 0;   // bars stand apart at first, then join into a staircase
+  const color = step === 0 ? 'var(--axis)' : step === 1 ? 'var(--supply)' : step === 2 ? 'var(--demand)' : 'var(--axis)';
+  const opacity = step <= 2 ? 0.85 : 0;   // from step 4 on only the curves remain
+  DB.rects.forEach((el, i) => {
+    const q0 = slot[i] * SHARES + gap * SHARES, w = x(SHARES * (1 - 2 * gap)) - x(0);
+    el.style.transform = `translate(${x(q0)}px, ${y(vals[i])}px) scale(${Math.max(w, 0.5)}, ${y(0) - y(vals[i])})`;
+    el.style.fill = color; el.style.opacity = opacity;
+  });
+
+  // Axis: students first, then shares
+  document.getElementById('dbXT').textContent = step === 0 ? 'Students (in no particular order)' :
+    step === 1 ? `Shares offered, cheapest first (each student owns ${SHARES})` :
+    step === 2 ? `Shares wanted, most eager buyer first (up to ${SHARES} each)` : 'Number of shares';
+  let ticks = '';
+  if (step > 0) {
+    const tStep = [3, 6, 15, 30, 60, 150, 300].find(s => Q / s <= 12) || 600;
+    for (let q = 0; q <= Q; q += tStep)
+      ticks += `<line x1="${x(q)}" x2="${x(q)}" y1="${y(0)}" y2="${y(0) + 5}" stroke="var(--axis)"/><text x="${x(q)}" y="${y(0) + 19}" text-anchor="middle">${q}</text>`;
+  }
+  document.getElementById('dbTicks').innerHTML = ticks;
+
+  // Staircases through the sorted valuations
+  const stair = arr => arr.map((v, k) => `${x(k * SHARES).toFixed(1)},${y(v).toFixed(1)} ${x((k + 1) * SHARES).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const asc = vals, desc = vals.slice().reverse();
+  const supplyLine = `<polyline class="stair" stroke="var(--supply)" points="${stair(asc)}"/>`;
+  const demandLine = `<polyline class="stair" stroke="var(--demand)" points="${stair(desc)}"/>`;
+  const sLabel = `<text class="lbl" x="${x(Q) - 6}" y="${y(asc[n - 1]) - 10}" text-anchor="end" style="fill:var(--supply)">Supply = marginal cost</text>`;
+  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 10}" style="fill:var(--demand)">Demand = marginal willingness to pay</text>`;
+  const pMid = (e.lo + e.hi) / 2;
+  const guides = e.k > 0 ? `<line class="guide" x1="${m.l}" x2="${x(e.q)}" y1="${y(pMid)}" y2="${y(pMid)}"/>
+      <line class="guide" x1="${x(e.q)}" x2="${x(e.q)}" y1="${y(pMid)}" y2="${y(0)}"/>
+      <circle cx="${x(e.q)}" cy="${y(pMid)}" r="6" fill="#1a1a1a"/>
+      <text class="lbl" x="${x(e.q) + 10}" y="${y(pMid) + 22}">Predicted: ${priceText(e)}, ${e.q} shares</text>` : '';
+  let over = '';
+  if (step === 1) over = supplyLine + sLabel;
+  if (step === 2) over = demandLine + dLabel;
+  if (step >= 3) over = supplyLine + demandLine + sLabel + dLabel + guides;
+  if (step === 5 && trades.length) {
+    const qa = Math.min(sharesTraded, Q);
+    over += `<line class="actual" x1="${m.l}" x2="${W - m.r}" y1="${y(avg)}" y2="${y(avg)}"/>
+      <text class="lbl" x="${W - m.r - 6}" y="${y(avg) + (avg >= pMid ? 20 : -8)}" text-anchor="end" style="fill:var(--navy)">Actual: ${avgWhat.charAt(0).toLowerCase() + avgWhat.slice(1)} ${money(avg)}</text>
+      <line class="actual" x1="${x(qa)}" x2="${x(qa)}" y1="${m.t}" y2="${y(0)}"/>
+      <text class="lbl" x="${x(qa) + 6}" y="${m.t + 14}" style="fill:var(--navy)">Actual: ${sharesTraded} shares traded</text>`;
+  }
+  document.getElementById('dbOver').innerHTML = over ? `<g class="over">${over}</g>` : '';
+
+  // Potential gains from trade: between demand (above) and supply (below), up to the crossing
+  let area = '';
+  if (step === 4 && e.k > 0) {
+    const top = [], bot = [];
+    for (let k = 0; k < e.k; k++) {
+      top.push(`${x(k * SHARES)},${y(desc[k])}`, `${x((k + 1) * SHARES)},${y(desc[k])}`);
+      bot.push(`${x(k * SHARES)},${y(asc[k])}`, `${x((k + 1) * SHARES)},${y(asc[k])}`);
+    }
+    area = `<g class="over"><polygon points="${top.concat(bot.reverse()).join(' ')}" fill="var(--surplus)" opacity="0.35"/>
+      <text class="lbl" x="${x(SHARES * 0.5)}" y="${y((desc[0] + pMid) / 2) + 5}" style="fill:#047857">Potential gains from trade</text></g>`;
+  }
+  document.getElementById('dbArea').innerHTML = area;
+}
+function dbGo(delta) {
+  V.step = Math.max(0, Math.min(DB_STEPS - 1, V.step + delta));
+  render();
+}
+
 // ── Demo data ────────────────────────────────────────────────────────────────
 let demo = null;
 function demoTick() {
@@ -345,7 +515,10 @@ function demoTick() {
   if (demo.state === 'open' && Math.random() < 0.45) demo.trades.push(demoTrade(now, (now - demo.start) / 1000));
   V.data = { ok: true, trades: demo.trades, traders: 63, waiting: Math.floor(Math.random() * 4),
              trading: { state: demo.state, startedAt: new Date(demo.start).toISOString() } };
-  if (demo.state === 'closed') V.data.scores = demo.scores || (demo.scores = demoScores());
+  if (demo.state === 'closed') {
+    V.data.scores = demo.scores || (demo.scores = demoScores());
+    V.data.valuations = Array.from({ length: 63 }, (_, i) => valuationFor(i)).sort((a, b) => a - b);
+  }
 }
 function demoScores() {   // made-up gains for 63 students, ranked like the sheet does
   const names = ['Otter', 'Falcon', 'Mango'];
@@ -367,6 +540,17 @@ function demoPost(b) {
 
 // ── Wiring ───────────────────────────────────────────────────────────────────
 document.getElementById('scoreBtn').onclick = () => { V.view = V.view === 'scores' ? 'prices' : 'scores'; render(); };
+document.getElementById('debriefBtn').onclick = () => {
+  if (V.view === 'debrief') V.view = 'prices'; else { V.view = 'debrief'; V.step = 0; DB.lastStep = null; }
+  render();
+};
+document.getElementById('dbBack').onclick = () => dbGo(-1);
+document.getElementById('dbNext').onclick = () => dbGo(1);
+document.addEventListener('keydown', e => {   // arrow keys / page keys / space step through the debrief
+  if (V.view !== 'debrief' || e.target.tagName === 'INPUT') return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); dbGo(1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); dbGo(-1); }
+});
 document.getElementById('eqChk').onchange = e => { V.showEq = e.target.checked; render(); };
 document.getElementById('soundChk').onchange = e => { V.sound = e.target.checked; if (V.sound) { unlockAudio(); ding(); } };
 document.getElementById('tradeBtn').onclick = async () => {
