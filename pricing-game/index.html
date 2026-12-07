@@ -78,7 +78,6 @@ header .meta { font-size: 0.85rem; opacity: 0.75; display: flex; align-items: ce
 .how { font-size: 0.9rem; color: #333; }
 .how ol { padding-left: 1.25rem; }
 .how li { margin-bottom: 0.45rem; line-height: 1.5; }
-.how .formula { display: inline-block; background: #f0f0eb; border-radius: 4px; padding: 0.05rem 0.4rem; font-weight: 600; }
 details.how-card summary { cursor: pointer; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); list-style: none; }
 details.how-card summary::-webkit-details-marker { display: none; }
 details.how-card summary::before { content: '▸ '; }
@@ -586,9 +585,7 @@ function howToPlay() {
   return `<div class="how"><ol>
     <li>You manage <strong>${SHOPS} identical shops</strong>. Each round you choose <strong>one price</strong> that applies to all of them.</li>
     <li>Sales at each shop depend on the price you set, plus some random variation from shop to shop and round to round.</li>
-    <li>Each unit currently costs you <strong>${$(COST)}</strong> to supply, so
-      <span class="formula">profit = (price − unit cost) × units sold</span>.
-      Unit costs may change later in the game.</li>
+    <li>Each unit currently costs you <strong>${$(COST)}</strong> to supply, but the cost structure may change later.</li>
     <li>You start with sales data from ${['one', 'two', 'three'][HIST_P.length - 1]} earlier prices (${HIST_P.map(p => price$(p)).join(' and ')}).
       Use it, and the results of each round, to work out which price earns the most profit.</li>
     <li>You have <strong>${ROUNDS} rounds</strong>. Your score is your total profit across all rounds.</li>
