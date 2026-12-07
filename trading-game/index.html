@@ -119,7 +119,7 @@ details.card[open] summary { margin-bottom: 0.8rem; }
 // have recorded it. This page only shows what the sheet says.
 
 const STORE_KEY = 'fmgames-trading-v1';    // remembers the code (and class) in this browser
-const POLL_WAITING_MS = 3000, POLL_IDLE_MS = 15000;
+const POLL_WAITING_MS = 2000, POLL_IDLE_MS = 15000;   // idle stays slow: Google limits how many requests run at once
 
 let S = { screen: 'start', code: null, alias: null, test: false, classId: null,
           me: null, roster: [], trading: null, flash: null, err: null, busy: false };
@@ -158,7 +158,7 @@ async function login(raw) {
     const out = await post({ action: 'join', code, alias: t.alias });
     if (!out.ok) throw new Error(out.error === 'alias taken' ? 'This slip is already in use in this class.' : out.error);
     Object.assign(S, { code, alias: t.alias, test: t.test, screen: 'game' });
-    await refresh();
+    await refresh(out.view);
     save();
   } catch (e) {
     S.err = e.message && !/fetch|network/i.test(e.message) ? e.message : 'Could not connect. Check your internet connection and try again.';
@@ -166,8 +166,10 @@ async function login(raw) {
 }
 
 let lastJSON = '';
-async function refresh() {
-  const out = await fetchMe();
+// view = the student's page as the sheet sent it back with an action (newer script);
+// otherwise ask for it
+async function refresh(view) {
+  const out = view || await fetchMe();
   if (!out.me) {                                     // not in the current class (a new class has started)
     Object.assign(S, { screen: 'start', code: null, alias: null, me: null, classId: null, flash: null });
     save(); render(); return;
@@ -198,9 +200,9 @@ async function submitTrade(side) {
   S.busy = true; S.err = null; S.flash = null; render();
   try {
     const out = await post({ action: 'report', code: S.code, side, shares: qty, price, other });
-    if (!out.ok) throw new Error(out.error);
+    if (!out.ok) { if (out.view) await refresh(out.view); throw new Error(out.error); }
     clearForm(side);
-    await refresh();
+    await refresh(out.view);
     if (out.status === 'confirmed') { const t = S.me.trades[S.me.trades.length - 1]; S.flash = t ? confirmText(t) : null; }
   } catch (e) {
     S.err = e.message && !/fetch|network/i.test(e.message) ? e.message : 'Could not send your trade. Check your connection and try again.';
@@ -210,7 +212,7 @@ async function submitTrade(side) {
 
 async function cancelTrade() {
   S.busy = true; render();
-  try { await post({ action: 'cancel', code: S.code }); await refresh(); }
+  try { const out = await post({ action: 'cancel', code: S.code }); await refresh(out.view); }
   catch (e) { S.err = 'Could not cancel. Check your connection and try again.'; }
   finally { S.busy = false; render(); }
 }
@@ -278,7 +280,7 @@ function renderGame() {
       <label class="f"><span class="m">Price per share ($)</span><input type="number" id="${side}P" class="p" min="0" step="0.01" inputmode="decimal" placeholder="price" aria-label="Price per share"></label>
       <span class="w">per share ${prep}</span>
       <label class="f"><span class="m">${prep === 'to' ? 'Sold to' : 'Bought from'}</span><input type="text" id="${side}W" class="who" list="roster" placeholder="alias" autocomplete="off" aria-label="Alias of the other trader"></label>
-      <button class="btn" id="${side}Btn" ${S.busy || state !== 'open' ? 'disabled' : ''}>Record ${side === 'sell' ? 'sale' : 'purchase'}</button>
+      <button class="btn" id="${side}Btn" ${S.busy ? 'disabled' : ''}>Record ${side === 'sell' ? 'sale' : 'purchase'}</button>
     </div>${S.err && S.errSide === side ? `<div class="err" style="margin-top:-.4rem;margin-bottom:.6rem">${esc(S.err)}</div>` : ''}`;
 
   let tradeCard;
