@@ -238,10 +238,18 @@ trade (price vs time since trading started) and dings for each one.
   click on the page first). Price axis FIXED to $20–$60 (`PRICE_LO/HI` in
   `model.js`; deliberately wider than the 30–50 valuations so the axis gives no
   hint); prices outside are drawn on the edge as red triangles (▲ above,
-  ▼ below) with a legend; stats keep the true prices. Thin dotted line joins the
+  ▼ below) with the legend "Price outside range" (hover shows the price); stats keep the true prices. Thin dotted line joins the
   trades in time order. "Show predicted equilibrium" checkbox does NOT say $40
   (students don't know the valuation distribution); the line label does; debrief view
   (supply/demand, efficiency) POSTPONED by the professor
+- SCOREBOARD (added 2026-12-07): once trading is stopped, the board shows a "Show scoreboard"
+  button (toggles with "Show price chart"; hidden again if trading reopens). The board GET
+  includes `scores` ONLY when the state is 'closed': every non-test student's gain (wealth at
+  own valuation − starting wealth), sorted, with `rank` (ties share a rank) and `alias` only
+  for ranks 1–3 with a gain > 0 (professor: just name the top 3). Board draws sorted bars
+  (green gain / red loss / grey no change), podium with medals, stats: students, gains,
+  losses, no change, total gains from trade. Nothing on the students' phones (professor's
+  choice). Old script (no `scores`) → button disabled with a tooltip
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
   trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.

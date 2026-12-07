@@ -17,6 +17,9 @@
   --axis: #9ca3af;
   --eq: #1a1a1a;
   --out: #dc2626;          /* price outside the valuation range, drawn on the edge */
+  --gain: #16a34a;         /* scoreboard: made a gain */
+  --loss: #dc2626;         /* scoreboard: made a loss */
+  --zero: #9ca3af;         /* scoreboard: no change */
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; }
@@ -66,6 +69,19 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 .setup a { color: inherit; }
 .note { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); }
 
+#scoreChart { width: 100%; height: 52vh; min-height: 300px; display: block; }
+#scoreChart text { font-size: 13px; fill: #555; font-variant-numeric: tabular-nums; }
+#scoreChart .ax-title { font-size: 13px; fill: var(--muted); }
+#scoreChart .rk { font-size: 14px; font-weight: 700; fill: var(--navy); }
+#scoreChart .hit { fill: transparent; }
+.podium { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0.3rem 0 0.8rem; }
+.podium .p { display: flex; align-items: center; gap: 0.6rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 0.55rem 1rem; }
+.podium .medal { font-size: 1.8rem; line-height: 1; }
+.podium .who { font-size: 1.25rem; font-weight: 700; color: var(--navy); }
+.podium .g { font-size: 1rem; font-weight: 600; color: #15803d; font-variant-numeric: tabular-nums; }
+.legend .sq { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+.hidden { display: none !important; }
+
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } .stat .val { font-size: 1.4rem; } header { padding: 0.75rem 1rem; } }
 </style>
 </head>
@@ -80,18 +96,27 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
     <button class="btn" id="newClassBtn">Start new class</button>
     <button class="btn btn-go" id="tradeBtn">Start trading</button>
     <span class="state" id="state"></span>
+    <button class="btn hidden" id="scoreBtn">Show scoreboard</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="eqChk"> <span id="eqLbl">Show predicted equilibrium</span></label>
     <label class="check"><input type="checkbox" id="soundChk" checked> Sound</label>
   </div>
   <div class="stats" id="stats"></div>
-  <div class="card">
+  <div class="card" id="priceCard">
     <div class="title">Trading prices</div>
     <div class="sub" id="sub">Each dot is one confirmed trade · bigger dots = more shares</div>
     <div class="legend" id="legend"></div>
     <svg id="chart" role="img" aria-label="Trading prices over time"></svg>
     <div class="empty-msg" id="emptyMsg"></div>
     <div class="tip" id="tip"></div>
+  </div>
+  <div class="card hidden" id="scoreCard">
+    <div class="title">Scoreboard</div>
+    <div class="sub">Each bar is one student: gain or loss in wealth since the start (cash + shares × own valuation), largest gain first</div>
+    <div class="podium" id="podium"></div>
+    <div class="legend"><span><i class="sq" style="background:var(--gain)"></i>Gain</span><span><i class="sq" style="background:var(--loss)"></i>Loss</span><span><i class="sq" style="background:var(--zero)"></i>No change</span></div>
+    <svg id="scoreChart" role="img" aria-label="Gains and losses of all students, sorted"></svg>
+    <div class="tip" id="scoreTip"></div>
   </div>
   <div class="note" id="note"></div>
 </div>
@@ -105,7 +130,7 @@ const REFRESH_MS = 1000;
 const DEMO = new URLSearchParams(location.search).has('demo');
 // (the label deliberately doesn't say $40: students don't know the distribution of valuations)
 
-const V = { data: null, error: null, loadedAt: null, seen: null, showEq: false, sound: true, busy: false };
+const V = { data: null, error: null, loadedAt: null, seen: null, showEq: false, sound: true, busy: false, view: 'prices' };
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 async function load() {
@@ -165,18 +190,36 @@ function render() {
   se.className = 'state ' + (state === 'open' ? 'open' : state === 'closed' ? 'closed' : 'not');
   se.textContent = state === 'open' ? '● Trading is open' : state === 'closed' ? 'Trading has ended' : 'Trading has not started';
 
+  // Scoreboard: offered once trading has ended (the sheet only sends scores then)
+  const canScore = state === 'closed' && Array.isArray(d.scores);
+  if (!canScore) V.view = 'prices';
+  const sb = document.getElementById('scoreBtn');
+  sb.classList.toggle('hidden', state !== 'closed');
+  sb.disabled = !canScore;
+  sb.title = canScore ? '' : 'Update the Google Sheet script to show the scoreboard (see the setup guide)';
+  sb.textContent = V.view === 'scores' ? 'Show price chart' : 'Show scoreboard';
+  document.getElementById('priceCard').classList.toggle('hidden', V.view === 'scores');
+  document.getElementById('scoreCard').classList.toggle('hidden', V.view !== 'scores');
+
   const trades = d.trades.slice().sort((a, b) => new Date(a.time) - new Date(b.time));
   const prices = trades.map(t => t.price), last10 = prices.slice(-10);
   const sharesTraded = trades.reduce((s, t) => s + t.shares, 0);
-  document.getElementById('stats').innerHTML = [
+  const sc = canScore ? d.scores : [], total = Math.round(sc.reduce((a, x) => a + x.gain, 0) * 100) / 100;
+  document.getElementById('stats').innerHTML = (V.view === 'scores' ? [
+    ['Students', sc.length],
+    ['Made a gain', sc.filter(x => x.gain > 0).length],
+    ['Made a loss', sc.filter(x => x.gain < 0).length],
+    ['No change', sc.filter(x => x.gain === 0).length],
+    ['Total gains from trade', money(total)]
+  ] : [
     ['Traders logged in', d.traders],
     ['Trades', trades.length],
     ['Shares traded', sharesTraded],
     ['Last price', prices.length ? money(prices[prices.length - 1]) : '–'],
     ['Average, last 10 trades', last10.length ? money(Math.round(last10.reduce((a, b) => a + b, 0) / last10.length * 100) / 100) : '–']
-  ].map(([l, v]) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('');
+  ]).map(([l, v]) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('');
 
-  drawChart(trades, d.trading.startedAt, state);
+  if (V.view === 'scores') drawScores(sc); else drawChart(trades, d.trading.startedAt, state);
   document.getElementById('note').textContent = d.waiting ? `${d.waiting} trade${d.waiting === 1 ? '' : 's'} waiting for the other side to confirm.` : '';
 
   // sound for trades we haven't seen yet (not for the ones already there when the board opened)
@@ -228,7 +271,7 @@ function drawChart(trades, startedAt, state) {
   const nOut = trades.filter(t => t.price > hi || t.price < lo).length;
   document.getElementById('legend').innerHTML = trades.length ? `<span><i class="ld"></i>Trade</span>` +
     (nOut ? `<span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6,1 L11,10 L1,10 Z" fill="var(--out)"/></svg>
-      Price outside ${money(lo)}–${money(hi)} (${nOut}), shown at the edge; hover for the actual price</span>` : '') : '';
+      Price outside range</span>` : '') : '';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = g;
   document.getElementById('emptyMsg').textContent = trades.length ? '' :
@@ -247,6 +290,50 @@ function drawChart(trades, startedAt, state) {
   });
 }
 
+// Sorted bars, one per student: green = gain, red = loss, grey = no change.
+// Only the top 3 are named (in the podium above the chart and by rank on their bars).
+function drawScores(sc) {
+  const medal = r => ['🥇', '🥈', '🥉'][r - 1];
+  const signed = g => (g > 0 ? '+' : '') + money(g);
+  document.getElementById('podium').innerHTML = sc.filter(x => x.alias).map(x =>
+    `<div class="p"><span class="medal">${medal(x.rank)}</span><div><div class="who">${esc(x.alias)}</div><div class="g">${signed(x.gain)}</div></div></div>`).join('');
+  const svg = document.getElementById('scoreChart');
+  const W = svg.clientWidth || 900, H = svg.clientHeight || 400;
+  const m = { l: 64, r: 16, t: 24, b: 30 };
+  const gains = sc.map(x => x.gain), lo0 = Math.min(0, ...gains), hi0 = Math.max(0, ...gains, 1);
+  const raw = (hi0 - lo0) / 6, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw);
+  const yMin = Math.floor(lo0 / step) * step, yMax = Math.ceil(hi0 / step) * step;
+  const y = v => m.t + (H - m.t - m.b) * (yMax - v) / (yMax - yMin);
+  const band = (W - m.l - m.r) / Math.max(sc.length, 1), bw = Math.min(40, Math.max(2, band * 0.78));
+  let g = '';
+  for (let v = yMin; v <= yMax + 1e-9; v += step)
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 10}" y="${y(v) + 4}" text-anchor="end">${signed(Math.round(v * 100) / 100)}</text>`;
+  sc.forEach((x, i) => {
+    const cx = m.l + band * (i + 0.5), top = y(Math.max(0, x.gain)), bot = y(Math.min(0, x.gain));
+    const col = x.gain > 0 ? 'var(--gain)' : x.gain < 0 ? 'var(--loss)' : 'var(--zero)';
+    g += `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(bot - top, x.gain === 0 ? 2 : 1)}" rx="${Math.min(3, bw / 4)}" fill="${col}"/>`;
+    if (x.alias) g += `<text class="rk" x="${cx}" y="${top - 6}" text-anchor="middle">${x.rank}</text>`;
+    g += `<rect class="hit" data-i="${i}" x="${cx - band / 2}" y="${m.t}" width="${band}" height="${H - m.t - m.b}"/>`;
+  });
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="#555" stroke-width="1.5"/>`;
+  g += `<text class="ax-title" x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle">Students, from largest gain to largest loss</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const tip = document.getElementById('scoreTip'), card = svg.parentElement;
+  svg.querySelectorAll('.hit').forEach(c => {
+    c.onmouseenter = () => {
+      const x = sc[+c.dataset.i];
+      tip.textContent = `${x.alias ? x.alias + ' · ' : ''}Rank ${x.rank} of ${sc.length}: ${signed(x.gain)}`;
+      tip.style.display = 'block';
+      const cr = card.getBoundingClientRect(), br = c.getBoundingClientRect();
+      tip.style.left = Math.min(br.left - cr.left + 10, cr.width - 200) + 'px'; tip.style.top = (br.top - cr.top + 10) + 'px';
+    };
+    c.onmouseleave = () => { tip.style.display = 'none'; };
+  });
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 // ── Demo data ────────────────────────────────────────────────────────────────
 let demo = null;
 function demoTick() {
@@ -259,6 +346,14 @@ function demoTick() {
   if (demo.state === 'open' && Math.random() < 0.45) demo.trades.push(demoTrade(now, (now - demo.start) / 1000));
   V.data = { ok: true, trades: demo.trades, traders: 63, waiting: Math.floor(Math.random() * 4),
              trading: { state: demo.state, startedAt: new Date(demo.start).toISOString() } };
+  if (demo.state === 'closed') V.data.scores = demo.scores || (demo.scores = demoScores());
+}
+function demoScores() {   // made-up gains for 63 students, ranked like the sheet does
+  const names = ['Otter', 'Falcon', 'Mango'];
+  const g = Array.from({ length: 63 }, (_, i) => i < 9 ? 0 : Math.round((Math.random() + Math.random() + Math.random() - 1.2) * 25))
+    .sort((a, b) => b - a);
+  return g.map((x, i) => { const rank = 1 + g.filter(y => y > x).length;
+    return rank <= 3 && x > 0 ? { rank, gain: x, alias: names[i] || 'Lion' } : { rank, gain: x }; });
 }
 function demoTrade(t, s) {   // prices start widely spread and settle near 40
   const spread = 1.5 + 7 * Math.exp(-s / 90), z = (Math.random() + Math.random() + Math.random() - 1.5) * 2;   // z: roughly N(0,1)
@@ -267,10 +362,12 @@ function demoTrade(t, s) {   // prices start widely spread and settle near 40
 function demoPost(b) {
   if (b.action === 'start') demo.state = 'open';
   if (b.action === 'stop') demo.state = 'closed';
+  if (b.action === 'start') demo.scores = null;
   if (b.action === 'newClass') demo = { start: Date.now(), trades: [], state: 'not started' };
 }
 
 // ── Wiring ───────────────────────────────────────────────────────────────────
+document.getElementById('scoreBtn').onclick = () => { V.view = V.view === 'scores' ? 'prices' : 'scores'; render(); };
 document.getElementById('eqChk').onchange = e => { V.showEq = e.target.checked; render(); };
 document.getElementById('soundChk').onchange = e => { V.sound = e.target.checked; if (V.sound) { unlockAudio(); ding(); } };
 document.getElementById('tradeBtn').onclick = async () => {

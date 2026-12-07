@@ -71,8 +71,11 @@ function doGet(e) {
   });
   const players = rows_('Players').filter(function (q) { return q.Class === cls && !q.Test; });
   const waiting = rows_('Reports').filter(function (r) { return r.Class === cls && r.Status === 'waiting'; });
-  return json_({ ok: true, classId: cls, classes: rows_('Classes').map(function (c) { return { started: iso_(c['Class started']), label: String(c.Name || '') }; }),
-                 trading: trading_(cls), traders: players.length, waiting: waiting.length, trades: trades });
+  const t = trading_(cls);
+  const out = { ok: true, classId: cls, classes: rows_('Classes').map(function (c) { return { started: iso_(c['Class started']), label: String(c.Name || '') }; }),
+                trading: t, traders: players.length, waiting: waiting.length, trades: trades };
+  if (t.state === 'closed') out.scores = scores_(players, cls);   // only once trading has ended
+  return json_(out);
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────────
@@ -168,6 +171,28 @@ function withView_(out, d, cls) {
   const code = typeof d.code === 'string' ? d.code.trim().toUpperCase() : '';
   if (code) out.view = me_(code, cls);
   return out;
+}
+
+// Scoreboard: every student's gain (final wealth at their own valuation minus starting
+// wealth), largest first. Only the top 3 (with a gain) are named; all others anonymous.
+function scores_(players, cls) {
+  const pf = {};
+  players.forEach(function (q) { pf[q.Alias] = { cash: Number(q['Start cash']), shares: Number(q['Start shares']) }; });
+  rows_('Trades').forEach(function (t) {
+    if (t.Class !== cls || t.Test) return;
+    const amount = t.Shares * t.Price, s = pf[t.Seller], b = pf[t.Buyer];
+    if (s) { s.cash += amount; s.shares -= t.Shares; }
+    if (b) { b.cash -= amount; b.shares += t.Shares; }
+  });
+  const list = players.map(function (q) {
+    const p = pf[q.Alias], v = Number(q.Valuation);
+    const start = Number(q['Start cash']) + Number(q['Start shares']) * v;
+    return { alias: q.Alias, gain: Math.round((p.cash + p.shares * v - start) * 100) / 100 };
+  }).sort(function (a, b) { return b.gain - a.gain; });
+  return list.map(function (x) {
+    const rank = 1 + list.filter(function (y) { return y.gain > x.gain + 0.001; }).length;   // ties share a rank
+    return rank <= 3 && x.gain > 0 ? { rank: rank, gain: x.gain, alias: x.alias } : { rank: rank, gain: x.gain };
+  });
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
