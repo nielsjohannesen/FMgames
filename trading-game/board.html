@@ -228,7 +228,7 @@ function drawChart(trades, startedAt, state) {
   const nOut = trades.filter(t => t.price > hi || t.price < lo).length;
   document.getElementById('legend').innerHTML = trades.length ? `<span><i class="ld"></i>Trade</span>` +
     (nOut ? `<span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6,1 L11,10 L1,10 Z" fill="var(--out)"/></svg>
-      Price outside ${money(lo)}–${money(hi)} (${nOut}), shown at the edge; hover for the actual price</span>` : '') : '';
+      Price outside range</span>` : '') : '';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = g;
   document.getElementById('emptyMsg').textContent = trades.length ? '' :
