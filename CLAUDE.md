@@ -229,8 +229,9 @@ trade (price vs time since trading started) and dings for each one.
   Code + class remembered in localStorage (`fmgames-trading-v1`); a new class sends
   the browser back to log-in
 - Board polls every 3 s; Web Audio ding per new trade (max 6 per refresh; needs a
-  click on the page first). Price axis FIXED to $30–$50 (`PRICE_LO/HI` from
-  `VAL_CYCLE`); prices outside are drawn on the edge as red triangles (▲ above,
+  click on the page first). Price axis FIXED to $20–$60 (`PRICE_LO/HI` in
+  `model.js`; deliberately wider than the 30–50 valuations so the axis gives no
+  hint); prices outside are drawn on the edge as red triangles (▲ above,
   ▼ below) with a legend; stats keep the true prices. Thin dotted line joins the
   trades in time order. "Show predicted equilibrium" checkbox does NOT say $40
   (students don't know the valuation distribution); the line label does; debrief view

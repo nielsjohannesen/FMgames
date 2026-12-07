@@ -24,7 +24,9 @@ const VAL_CENTER  = 40;
 const VAL_OFFSETS = [10, 5, 8, 3, 9, 4, 7, 2, 6, 1];
 const VAL_CYCLE   = [VAL_CENTER, ...VAL_OFFSETS.flatMap(o => [VAL_CENTER - o, VAL_CENTER + o])];
 const valuationFor = order => VAL_CYCLE[order % VAL_CYCLE.length];   // order = 0 for the first log-in
-const PRICE_LO = Math.min(...VAL_CYCLE), PRICE_HI = Math.max(...VAL_CYCLE);   // price board range ($30–$50)
+// Price board range. Deliberately WIDER than the valuations (30–50), so the axis
+// doesn't hint at plausible prices; prices outside it are drawn on the edge in red.
+const PRICE_LO = 20, PRICE_HI = 60;
 
 // ── Codes and aliases ────────────────────────────────────────────────────────
 // Each slip has a secret code (to log in) and a public alias (to name your
