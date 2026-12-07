@@ -225,10 +225,16 @@ trade (price vs time since trading started) and dings for each one.
   (Total wealth with gain since start / Cash / X shares × valuation = value), own
   trades, folded "How it works". "Log out" in the header (back to log-in; the
   portfolio stays in the sheet, logging in again continues it). Polls the
-  sheet every 3 s while waiting, 15 s otherwise (Apps Script concurrency); re-rendering keeps typed input.
+  sheet every 2 s while waiting, 15 s otherwise (Apps Script concurrency); re-rendering keeps typed input.
+  SPEED (2026-12-07): every Apps Script call costs ~2–3 s (Google's overhead, measured), so
+  join/report/cancel replies carry the student's updated page (`view`, same as GET ?me) and
+  the page uses it instead of a second GET (old script without `view` → falls back to GET).
+  The script reads each tab at most once per request (`rows_` cache, cleared by `append_`
+  and after cell edits). Record buttons are enabled before trading starts (the sheet answers
+  "Trading has not started yet"), so nobody waits for the 15 s poll after Start trading
   Code + class remembered in localStorage (`fmgames-trading-v1`); a new class sends
   the browser back to log-in
-- Board polls every 3 s; Web Audio ding per new trade (max 6 per refresh; needs a
+- Board asks again 1 s after each answer (so every ~3–4 s); Web Audio ding per new trade (max 6 per refresh; needs a
   click on the page first). Price axis FIXED to $20–$60 (`PRICE_LO/HI` in
   `model.js`; deliberately wider than the 30–50 valuations so the axis gives no
   hint); prices outside are drawn on the edge as red triangles (▲ above,

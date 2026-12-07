@@ -34,20 +34,23 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);   // many students may submit at the same moment
   try {
+    CACHE_ = {};
     const d = JSON.parse(e.postData.contents);
     const cls = currentClass_();
     switch (d && d.action) {
       case 'newClass': {
         const label = typeof d.label === 'string' ? d.label.trim().slice(0, 60) : '';
-        tab_('Classes').appendRow([new Date(), label]);
+        append_('Classes', [new Date(), label]);
         return json_({ ok: true });
       }
       case 'start': case 'stop':
-        tab_('Control').appendRow([new Date(), cls, d.action]);
+        append_('Control', [new Date(), cls, d.action]);
         return json_({ ok: true });
-      case 'join':   return json_(join_(d, cls));
-      case 'report': return json_(report_(d, cls));
-      case 'cancel': return json_(cancel_(d, cls));
+      // Student actions also send back the student's updated page (view), so the
+      // page needn't ask again — that would take another 2–3 seconds
+      case 'join':   return json_(withView_(join_(d, cls), d, cls));
+      case 'report': return json_(withView_(report_(d, cls), d, cls));
+      case 'cancel': return json_(withView_(cancel_(d, cls), d, cls));
     }
     return json_({ ok: false, error: 'unknown action' });
   } catch (x) {
@@ -58,6 +61,7 @@ function doPost(e) {
 }
 
 function doGet(e) {
+  CACHE_ = {};
   const p = (e && e.parameter) || {};
   const cls = currentClass_();
   if (p.me) return json_(me_(String(p.me).toUpperCase(), cls));
@@ -82,7 +86,7 @@ function join_(d, cls) {
   const test = TEST_TRADERS.hasOwnProperty(alias);
   const order = players.filter(function (q) { return !q.Test; }).length;
   const v = test ? TEST_TRADERS[alias] : VAL_CYCLE[order % VAL_CYCLE.length];
-  tab_('Players').appendRow([new Date(), cls, code, alias, test ? '' : order + 1, v, START_WEALTH - SHARES * v, SHARES, test]);
+  append_('Players', [new Date(), cls, code, alias, test ? '' : order + 1, v, START_WEALTH - SHARES * v, SHARES, test]);
   return { ok: true };
 }
 
@@ -113,16 +117,17 @@ function report_(d, cls) {
            r.Side !== side && r.Shares === qty && Math.abs(r.Price - price) < 0.005;
   });
   if (idx === -1) {
-    tab_('Reports').appendRow([new Date(), cls, id, me.Alias, side, qty, price, partner.Alias, 'waiting', '']);
+    append_('Reports', [new Date(), cls, id, me.Alias, side, qty, price, partner.Alias, 'waiting', '']);
     return { ok: true, status: 'waiting' };
   }
   const seller = side === 'sell' ? me : partner, buyer = side === 'sell' ? partner : me;
   const ps = portfolio_(seller, cls), pb = portfolio_(buyer, cls);   // re-check both sides
   if (qty > ps.shares || qty * price > pb.cash + 1e-9) return { ok: false, error: 'The trade is no longer possible with the current portfolios.' };
   const tradeId = 'T' + (rows_('Trades').length + 1);
-  tab_('Trades').appendRow([new Date(), cls, tradeId, seller.Alias, buyer.Alias, qty, price, !!me.Test]);
-  tab_('Reports').appendRow([new Date(), cls, id, me.Alias, side, qty, price, partner.Alias, 'confirmed', tradeId]);
+  append_('Trades', [new Date(), cls, tradeId, seller.Alias, buyer.Alias, qty, price, !!me.Test]);
+  append_('Reports', [new Date(), cls, id, me.Alias, side, qty, price, partner.Alias, 'confirmed', tradeId]);
   tab_('Reports').getRange(idx + 2, 9, 1, 2).setValues([['confirmed', tradeId]]);
+  delete CACHE_.Reports;
   return { ok: true, status: 'confirmed' };
 }
 
@@ -133,6 +138,7 @@ function cancel_(d, cls) {
   const idx = reports.findIndex(function (r) { return r.Class === cls && r.From === me.Alias && r.Status === 'waiting'; });
   if (idx === -1) return { ok: true, status: 'none' };   // already confirmed or cancelled
   tab_('Reports').getRange(idx + 2, 9).setValue('cancelled');
+  delete CACHE_.Reports;
   return { ok: true, status: 'cancelled' };
 }
 
@@ -156,6 +162,12 @@ function me_(code, cls) {
   base.roster = players.filter(function (q) { return q.Alias !== me.Alias && !!q.Test === !!me.Test; })
                        .map(function (q) { return q.Alias; });
   return base;
+}
+
+function withView_(out, d, cls) {
+  const code = typeof d.code === 'string' ? d.code.trim().toUpperCase() : '';
+  if (code) out.view = me_(code, cls);
+  return out;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -192,7 +204,18 @@ function currentClass_() {
   return starts.length ? 'C' + Math.max.apply(null, starts) : '';   // e.g. "C1765099200000"
 }
 
+// Each tab is read from the sheet at most once per request (reading is the slow
+// part); writing through append_ (or deleting CACHE_[name]) makes the next read fresh.
+var CACHE_ = {};
 function rows_(name) {
+  if (!CACHE_[name]) CACHE_[name] = readRows_(name);
+  return CACHE_[name];
+}
+function append_(name, row) {
+  tab_(name).appendRow(row);
+  delete CACHE_[name];
+}
+function readRows_(name) {
   const sheet = tab_(name), head = TABS[name], last = sheet.getLastRow();
   if (last < 2) return [];
   return sheet.getRange(2, 1, last - 1, head.length).getValues().map(function (v) {
@@ -204,7 +227,9 @@ function rows_(name) {
   });
 }
 
+var SHEETS_ = {};
 function tab_(name) {
+  if (SHEETS_[name]) return SHEETS_[name];
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(name);
   if (!sheet) {
@@ -216,7 +241,7 @@ function tab_(name) {
     if (name !== 'Classes') sheet.getRange('B:B').setNumberFormat('@');
     if (name === 'Players') sheet.getRange('C:C').setNumberFormat('@');
   }
-  return sheet;
+  return (SHEETS_[name] = sheet);
 }
 
 function iso_(t) { return t instanceof Date ? t.toISOString() : String(t); }

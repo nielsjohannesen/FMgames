@@ -101,7 +101,7 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 // current class from the Google Sheet (SHEET_URL in model.js) every few seconds and
 // plays a short sound for each new trade. Open with ?demo to preview with made-up trades.
 
-const REFRESH_MS = 3000;
+const REFRESH_MS = 1000;
 const DEMO = new URLSearchParams(location.search).has('demo');
 // (the label deliberately doesn't say $40: students don't know the distribution of valuations)
 
@@ -289,17 +289,18 @@ document.getElementById('newClassBtn').onclick = async () => {
 async function act(body, what) {
   const btns = ['tradeBtn', 'newClassBtn'].map(id => document.getElementById(id));
   btns.forEach(b => b.disabled = true);
-  try { await post(body); await tick(); }
+  try { await post(body); await refreshNow(); }
   catch (e) { alert(`Could not ${what}: ${e.message || e}\nPlease check your internet connection and try again.`); }
   finally { render(); }
 }
-async function tick() {
+// Ask again REFRESH_MS after each answer arrives (each answer takes Google 2–3 s)
+async function refreshNow() {
   if (V.busy) return; V.busy = true;
   try { await load(); render(); } finally { V.busy = false; }
 }
+async function tick() { await refreshNow(); setTimeout(tick, REFRESH_MS); }
 window.addEventListener('resize', () => render());
 tick();
-setInterval(tick, REFRESH_MS);
 </script>
 </body>
 </html>
