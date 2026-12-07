@@ -253,9 +253,9 @@ trade (price vs time since trading started) and dings for each one.
   scoreboard (only once trading is stopped). The board GET then also sends `valuations`
   (non-test, sorted, no aliases). Five steps (Back/Next, arrow keys; stats tiles hidden), titles
   and texts are the professor's exact wording: 1 "Your valuations" (unordered bars, fixed
-  shuffle, no x-axis label), 2 "The supply curve" (ascending), 3 "The demand curve"
-  (descending), 4 "Predicted equilibrium" (both curves, dot, dashed guides, "Predicted: $P,
-  Q shares"), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
+  shuffle, no x-axis label), 2 "The supply curve" (ascending; x axis "Number of shares
+  offered"), 3 "The demand curve" (descending; "Number of shares wanted"), 4 "Predicted equilibrium" (both curves + ONE dashed horizontal line across
+  the whole chart, labelled "Predicted price: $P"; no quantity line, no dot), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
   QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
   professor. Curve labels: "Supply = marginal cost", "Demand = marginal willingness to pay".
   Convention (professor's choice): each student supplies SHARES shares and demands at most

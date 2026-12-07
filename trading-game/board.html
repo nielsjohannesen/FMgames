@@ -398,7 +398,7 @@ function drawDebrief(vals) {
   const texts = [
     ['Your valuations', `Each of you received a valuation between ${money(vals[0])} and ${money(vals[n - 1])}.`],
     ['The supply curve', 'Ordering the valuations in ascending order yields the supply curve: at every price, it shows the number of shares held by individuals whose valuation is lower than the price and who should therefore be willing to sell.'],
-    ['The demand curve', 'Ordering the valuations in descending order yields the demand curve: at every price, it shows the number of shares that can be bought by individuals with valuations higher than the price and who should therefore be willing to buy.'],
+    ['The demand curve', 'Ordering the valuations in descending order yields the demand curve: at every price, it shows the number of shares that can be bought by individuals whose valuations are higher than the price and who should therefore be willing to buy.'],
     ['Predicted equilibrium', 'The market is in equilibrium at the intersection of the demand and supply curve: the price at which the quantity supplied equals the quantity demanded.'],
     ['Potential gains from trade', 'When the price at which a seller is willing to sell is lower than the price at which a buyer is willing to buy, the difference is a potential gain from trade.']
   ];
@@ -444,8 +444,8 @@ function drawDebrief(vals) {
 
   // Axis: students first, then shares
   document.getElementById('dbXT').textContent = step === 0 ? '' :
-    step === 1 ? `Shares offered, cheapest first (each student owns ${SHARES})` :
-    step === 2 ? `Shares wanted, most eager buyer first (up to ${SHARES} each)` : 'Number of shares';
+    step === 1 ? 'Number of shares offered' :
+    step === 2 ? 'Number of shares wanted' : 'Number of shares';
   let ticks = '';
   if (step > 0) {
     const tStep = [3, 6, 15, 30, 60, 150, 300].find(s => Q / s <= 12) || 600;
@@ -462,10 +462,9 @@ function drawDebrief(vals) {
   const sLabel = `<text class="lbl" x="${x(Q) - 6}" y="${y(asc[n - 1]) - 10}" text-anchor="end" style="fill:var(--supply)">Supply = marginal cost</text>`;
   const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 10}" style="fill:var(--demand)">Demand = marginal willingness to pay</text>`;
   const pMid = (e.lo + e.hi) / 2;
-  const guides = e.k > 0 ? `<line class="guide" x1="${m.l}" x2="${x(e.q)}" y1="${y(pMid)}" y2="${y(pMid)}"/>
-      <line class="guide" x1="${x(e.q)}" x2="${x(e.q)}" y1="${y(pMid)}" y2="${y(0)}"/>
-      <circle cx="${x(e.q)}" cy="${y(pMid)}" r="6" fill="#1a1a1a"/>
-      <text class="lbl" x="${x(e.q) + 10}" y="${y(pMid) + 22}">Predicted: ${priceText(e)}, ${e.q} shares</text>` : '';
+  // the predicted price: one horizontal line across the whole chart (professor's choice: no quantity line)
+  const guides = `<line class="guide" x1="${m.l}" x2="${W - m.r}" y1="${y(pMid)}" y2="${y(pMid)}"/>
+      <text class="lbl" x="${W - m.r - 6}" y="${y(pMid) + 21}" text-anchor="end">Predicted price: ${priceText(e)}</text>`;
   let over = '';
   if (step === 1) over = supplyLine + sLabel;
   if (step === 2) over = demandLine + dLabel;
