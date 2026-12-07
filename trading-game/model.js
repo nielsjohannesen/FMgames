@@ -24,20 +24,23 @@ const VAL_CENTER  = 40;
 const VAL_OFFSETS = [10, 5, 8, 3, 9, 4, 7, 2, 6, 1];
 const VAL_CYCLE   = [VAL_CENTER, ...VAL_OFFSETS.flatMap(o => [VAL_CENTER - o, VAL_CENTER + o])];
 const valuationFor = order => VAL_CYCLE[order % VAL_CYCLE.length];   // order = 0 for the first log-in
+// Price board range. Deliberately WIDER than the valuations (30–50), so the axis
+// doesn't hint at plausible prices; prices outside it are drawn on the edge in red.
+const PRICE_LO = 20, PRICE_HI = 60;
 
 // ── Codes and aliases ────────────────────────────────────────────────────────
 // Each slip has a secret code (to log in) and a public alias (to name your
 // trading partner). Slip i has alias ALIASES[i] and code codeFor(i).
 // Change CODE_SALT to issue a completely new set of codes.
 const ALIASES = [
-  'Otter', 'Falcon', 'Mango', 'Comet', 'Panda', 'Tiger', 'Koala', 'Zebra', 'Lemon', 'Maple',
-  'Cedar', 'Robin', 'Eagle', 'Bison', 'Camel', 'Llama', 'Moose', 'Raven', 'Shark', 'Whale',
-  'Gecko', 'Hippo', 'Lynx', 'Puma', 'Rhino', 'Sloth', 'Squid', 'Tapir', 'Walrus', 'Yak',
-  'Badger', 'Beaver', 'Cobra', 'Dingo', 'Ferret', 'Heron', 'Jaguar', 'Kiwi', 'Lobster', 'Marmot',
-  'Newt', 'Parrot', 'Quail', 'Salmon', 'Toucan', 'Apple', 'Banana', 'Cherry', 'Peach', 'Plum',
+  'Otter', 'Falcon', 'Mango', 'Lion', 'Panda', 'Tiger', 'Koala', 'Zebra', 'Lemon', 'Maple',
+  'Cedar', 'Robin', 'Eagle', 'Horse', 'Camel', 'Rabbit', 'Dolphin', 'Raven', 'Shark', 'Whale',
+  'Penguin', 'Hippo', 'Monkey', 'Puma', 'Rhino', 'Turtle', 'Squid', 'Tapir', 'Walrus', 'Owl',
+  'Bear', 'Fox', 'Cobra', 'Dingo', 'Wolf', 'Duck', 'Jaguar', 'Kiwi', 'Lobster', 'Frog',
+  'Goat', 'Parrot', 'Sheep', 'Salmon', 'Mouse', 'Apple', 'Banana', 'Cherry', 'Peach', 'Plum',
   'Olive', 'Pepper', 'Ginger', 'Basil', 'Melon', 'Grape', 'Papaya', 'Cocoa', 'Walnut', 'Almond',
-  'Rocket', 'Planet', 'Nova', 'Orbit', 'Meteor', 'Galaxy', 'Breeze', 'Thunder', 'Glacier', 'Canyon',
-  'Island', 'Volcano', 'Forest', 'Meadow', 'River', 'Harbor', 'Pebble', 'Crystal', 'Ember', 'Willow'
+  'Rocket', 'Planet', 'Nova', 'Orbit', 'Star', 'Galaxy', 'Breeze', 'Thunder', 'Ocean', 'Canyon',
+  'Island', 'Volcano', 'Forest', 'Meadow', 'River', 'Harbor', 'Rainbow', 'Crystal', 'Sun', 'Willow'
 ];
 // The professor's two test traders: never on the price board, don't use up valuations
 const TEST_TRADERS = [{ alias: 'TestA', code: 'AAAA', valuation: 35 },
