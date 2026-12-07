@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Trading Game — Firms &amp; Markets</title>
+<style>
+:root {
+  --navy:  #1a2744;
+  --blue:  #2563eb;
+  --green: #15803d;
+  --red:   #dc2626;
+  --amber: #b45309;
+  --bg:    #f5f5f0;
+  --card:  #ffffff;
+  --border:#e2e2dc;
+  --muted: #6b7280;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; line-height: 1.4; }
+header { background: var(--navy); color: #fff; padding: 0.9rem 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+header h1 { font-size: 1.1rem; font-weight: 600; }
+header .meta { font-size: 0.85rem; opacity: 0.8; }
+.container { max-width: 760px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem 1.5rem; margin-bottom: 1.1rem; }
+.card-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.9rem; }
+
+.alias-card { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.alias-card .you { font-size: 0.85rem; color: var(--muted); }
+.alias-card .alias { font-size: 1.9rem; font-weight: 700; color: var(--navy); line-height: 1.1; }
+.val-box { text-align: right; }
+.val-shown { font-size: 0.9rem; color: #333; }
+.val-shown strong { font-size: 1.35rem; color: var(--navy); }
+
+.info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.1rem; }
+.info-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 0.9rem; text-align: center; }
+.info-box .lbl { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.3rem; }
+.info-box .val { font-size: 1.35rem; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+.info-box .val.pos { color: var(--green); } .info-box .val.neg { color: var(--red); }
+
+.btn { padding: 0.6rem 1.1rem; background: var(--navy); color: #fff; border: none; border-radius: 6px; font-size: 0.95rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: #0f1a33; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn-ghost { background: none; color: var(--navy); border: 1px solid var(--border); }
+.btn-ghost:hover { background: #f0f0eb; }
+.btn-sm { font-size: 0.82rem; padding: 0.4rem 0.8rem; }
+
+input[type=text], input[type=number] { font-size: 1rem; padding: 0.5rem 0.6rem; border: 1px solid #cfcfc6; border-radius: 6px; background: #fff; font-family: inherit; }
+input:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
+input.q { width: 4.2rem; } input.p { width: 5.5rem; } input.who { width: 8.5rem; }
+input.code { width: 9rem; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 600; }
+
+.trade-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.5rem; font-size: 1.02rem; padding: 0.85rem 0; }
+.trade-line + .trade-line { border-top: 1px solid var(--border); }
+.trade-line .btn { margin-left: auto; }
+.trade-line .verb { font-weight: 700; }
+.trade-line .m { display: none; }
+.verb.sell { color: var(--red); } .verb.buy { color: var(--green); }
+
+.alert { padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.95rem; margin-bottom: 1.1rem; line-height: 1.45; }
+.alert-ok   { background: #f0fdf4; border: 1px solid #86efac; color: #166534; }
+.alert-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+.alert-warn { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+.err { color: var(--red); font-size: 0.9rem; margin-top: 0.6rem; }
+
+.wait { display: flex; align-items: flex-start; gap: 0.8rem; font-size: 1.02rem; line-height: 1.45; }
+.spinner { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--navy); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+.wait-actions { margin-top: 0.9rem; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.mismatch { margin-top: 0.9rem; padding: 0.7rem 0.9rem; border-radius: 6px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-size: 0.93rem; line-height: 1.45; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
+td { padding: 0.45rem 0.5rem; border-bottom: 1px solid #f0f0eb; }
+td.r, th.r { text-align: right; }
+.none { color: var(--muted); font-size: 0.92rem; }
+
+.how ol { padding-left: 1.2rem; font-size: 0.93rem; line-height: 1.6; color: #333; }
+.how li + li { margin-top: 0.3rem; }
+details.card summary { cursor: pointer; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); list-style: none; }
+details.card summary::before { content: '▸ '; } details.card[open] summary::before { content: '▾ '; }
+details.card[open] summary { margin-bottom: 0.8rem; }
+
+.start-wrap { max-width: 560px; margin: 2.5rem auto; padding: 0 1rem; }
+.start-wrap h1 { font-size: 1.8rem; color: var(--navy); margin-bottom: 0.2rem; }
+.start-wrap .sub { color: var(--muted); margin-bottom: 1.5rem; }
+.login-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.test-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; padding: 0.5rem 0.8rem; border: 1px dashed #9ca3af; border-radius: 8px; font-size: 0.85rem; color: var(--muted); background: #fff; }
+
+@media (max-width: 560px) {
+  header { padding: 0.75rem 1rem; }
+  .card { padding: 1rem; }
+  .info-grid { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+  .info-box .val { font-size: 1.15rem; }
+  .trade-line { display: grid; grid-template-columns: 0.8fr 1fr 1.3fr; gap: 0.5rem; }
+  .trade-line .lead { grid-column: 1 / -1; }
+  .trade-line .w { display: none; }
+  .trade-line .m { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 0.2rem; white-space: nowrap; }
+  .trade-line input { width: 100%; }
+  .trade-line .btn { grid-column: 1 / -1; margin-left: 0; width: 100%; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="model.js?v=1"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
+<script>
+// Trading game — student page.
+// The Google Sheet (SHEET_URL in model.js) is the exchange: it hands out the
+// private valuation, keeps the portfolio and confirms a trade once BOTH sides
+// have recorded it. This page only shows what the sheet says.
+
+const STORE_KEY = 'fmgames-trading-v1';    // remembers the code (and class) in this browser
+const POLL_WAITING_MS = 3000, POLL_IDLE_MS = 8000;
+
+let S = { screen: 'start', code: null, alias: null, test: false, classId: null,
+          me: null, roster: [], trading: null, flash: null, err: null, busy: false, showVal: false };
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const shares$ = n => n + ' share' + (n === 1 ? '' : 's');
+const time$ = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+function save() {
+  try {
+    if (S.code) localStorage.setItem(STORE_KEY, JSON.stringify({ code: S.code, classId: S.classId }));
+    else localStorage.removeItem(STORE_KEY);
+  } catch (e) { /* storage unavailable */ }
+}
+
+// ── Talking to the sheet ─────────────────────────────────────────────────────
+async function post(body) {
+  const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify(body) });   // text/plain: no CORS preflight
+  return res.json();
+}
+async function fetchMe() {
+  const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 'me=' + encodeURIComponent(S.code) + '&t=' + Date.now());
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'bad reply');
+  return out;
+}
+
+// Log in with the code from the slip (also used to continue on another device)
+async function login(raw) {
+  const t = traderForCode(raw);
+  if (!t) { S.err = 'That code is not valid. Check the code on your slip.'; return render(); }
+  if (!SHEET_URL) { S.err = 'The game is not connected yet. Please tell your instructor.'; return render(); }
+  S.busy = true; S.err = null; render();
+  try {
+    const code = String(raw).trim().toUpperCase();
+    const out = await post({ action: 'join', code, alias: t.alias });
+    if (!out.ok) throw new Error(out.error === 'alias taken' ? 'This slip is already in use in this class.' : out.error);
+    Object.assign(S, { code, alias: t.alias, test: t.test, screen: 'game' });
+    await refresh();
+    save();
+  } catch (e) {
+    S.err = e.message && !/fetch|network/i.test(e.message) ? e.message : 'Could not connect. Check your internet connection and try again.';
+  } finally { S.busy = false; render(); }
+}
+
+let lastJSON = '';
+async function refresh() {
+  const out = await fetchMe();
+  if (!out.me) {                                     // not in the current class (a new class has started)
+    Object.assign(S, { screen: 'start', code: null, alias: null, me: null, classId: null, flash: null });
+    save(); render(); return;
+  }
+  const json = JSON.stringify([out.me, out.roster, out.trading]);
+  const wasWaiting = S.me && S.me.waiting;
+  if (wasWaiting && !out.me.waiting) {               // our waiting trade was settled
+    const t = out.me.trades.length > S.me.trades.length ? out.me.trades[out.me.trades.length - 1] : null;
+    S.flash = t ? confirmText(t) : null;
+  }
+  Object.assign(S, { me: out.me, roster: out.roster || [], trading: out.trading, classId: out.classId });
+  save();
+  if (json !== lastJSON) { lastJSON = json; render(); }
+}
+const confirmText = t => `<strong>Trade confirmed:</strong> you ${t.side === 'sell' ? 'sold' : 'bought'} ${shares$(t.shares)} at ${money(t.price)} per share ${t.side === 'sell' ? 'to' : 'from'} ${esc(t.other)}.`;
+
+async function submitTrade(side) {
+  const v = id => document.getElementById(id).value.trim();
+  const qty = Number(v(side + 'Q')), price = Math.round(parseFloat(v(side + 'P')) * 100) / 100, other = v(side + 'W');
+  const err = m => { S.err = m; S.errSide = side; render(); };
+  if (!Number.isInteger(qty) || qty < 1) return err('Please enter a whole number of shares (1 or more).');
+  if (!(price > 0)) return err('Please enter a price above $0.');
+  if (!other) return err(`Please enter the alias of the person you ${side === 'sell' ? 'sold to' : 'bought from'} (it is on their slip).`);
+  const pf = S.me;
+  if (side === 'sell' && qty > pf.shares) return err(`You only have ${shares$(pf.shares)}.`);
+  if (side === 'buy' && qty * price > pf.cash + 1e-9) return err(`That costs ${money(qty * price)} but you only have ${money(pf.cash)} in cash.`);
+  if (price > PRICE_WARN && !confirm(`A price of ${money(price)} per share is unusually high. Is that really the price you agreed?`)) return;
+  S.busy = true; S.err = null; S.flash = null; render();
+  try {
+    const out = await post({ action: 'report', code: S.code, side, shares: qty, price, other });
+    if (!out.ok) throw new Error(out.error);
+    clearForm(side);
+    await refresh();
+    if (out.status === 'confirmed') { const t = S.me.trades[S.me.trades.length - 1]; S.flash = t ? confirmText(t) : null; }
+  } catch (e) {
+    S.err = e.message && !/fetch|network/i.test(e.message) ? e.message : 'Could not send your trade. Check your connection and try again.';
+    S.errSide = side;
+  } finally { S.busy = false; render(); }
+}
+
+async function cancelTrade() {
+  S.busy = true; render();
+  try { await post({ action: 'cancel', code: S.code }); await refresh(); }
+  catch (e) { S.err = 'Could not cancel. Check your connection and try again.'; }
+  finally { S.busy = false; render(); }
+}
+
+// ── Screens ──────────────────────────────────────────────────────────────────
+function howToPlay() {
+  return `<div class="how"><ol>
+    <li>You own <strong>${SHARES} shares</strong> and some cash. Your <strong>private valuation</strong> is what one share is worth to you. Keep it to yourself.</li>
+    <li>Your wealth = cash + shares × your valuation. Everyone starts with <strong>${money(START_WEALTH)}</strong> of wealth.</li>
+    <li>Walk around and trade shares with other students, at any price you agree on. Your goal is to end with as much wealth as possible.</li>
+    <li>After each trade, <strong>both of you record it here</strong>, using each other's alias (it is on your slip, so show your slip, not your screen).
+      The trade counts once both sides have recorded the same number of shares and the same price.</li>
+    <li>Confirmed trades are final. You cannot sell shares you don't have or spend more cash than you have.</li>
+  </ol></div>`;
+}
+
+function renderStart() {
+  return `<div class="start-wrap">
+    <h1>Trading Game</h1>
+    <p class="sub">Firms &amp; Markets</p>
+    <div class="card"><div class="card-title">How it works</div>${howToPlay()}</div>
+    <div class="card">
+      <div class="card-title">Log in</div>
+      <p style="font-size:.92rem;color:#444;margin-bottom:.7rem">Enter the secret code on your slip.</p>
+      <div class="login-row">
+        <input type="text" id="codeIn" class="code" maxlength="4" placeholder="Code" autocomplete="off" autocapitalize="characters" aria-label="Secret code" autofocus>
+        <button class="btn" id="loginBtn" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Logging in…' : 'Log in →'}</button>
+      </div>
+      ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderGame() {
+  const m = S.me;
+  if (!m) return `<header><h1>Trading Game — Firms &amp; Markets</h1></header><div class="container"><p class="none">Loading…</p></div>`;
+  const value = m.shares * m.valuation, wealth = m.cash + value, gain = wealth - START_WEALTH;
+  const state = S.trading ? S.trading.state : 'not started';
+
+  const stateNote = state === 'not started'
+    ? `<div class="alert alert-info">Trading has not started yet. Your instructor will open the market shortly.</div>`
+    : state === 'closed' ? `<div class="alert alert-info"><strong>Trading has ended.</strong> Your final wealth is ${money(wealth)}.</div>` : '';
+
+  const dl = `<datalist id="roster">${S.roster.map(a => `<option value="${esc(a)}">`).join('')}</datalist>`;
+  // A sentence on wide screens; on phones the same fields as three labelled boxes
+  const line = (side, verb, prep) => `<div class="trade-line">
+      <span class="lead">I just <span class="verb ${side}">${verb}</span></span>
+      <label class="f"><span class="m">Shares</span><input type="number" id="${side}Q" class="q" min="1" step="1" inputmode="numeric" placeholder="#" aria-label="Number of shares"></label>
+      <span class="w">shares at $</span>
+      <label class="f"><span class="m">Price per share ($)</span><input type="number" id="${side}P" class="p" min="0" step="0.01" inputmode="decimal" placeholder="price" aria-label="Price per share"></label>
+      <span class="w">per share ${prep}</span>
+      <label class="f"><span class="m">${prep === 'to' ? 'Sold to' : 'Bought from'}</span><input type="text" id="${side}W" class="who" list="roster" placeholder="alias" autocomplete="off" aria-label="Alias of the other trader"></label>
+      <button class="btn" id="${side}Btn" ${S.busy || state !== 'open' ? 'disabled' : ''}>Record ${side === 'sell' ? 'sale' : 'purchase'}</button>
+    </div>${S.err && S.errSide === side ? `<div class="err" style="margin-top:-.4rem;margin-bottom:.6rem">${esc(S.err)}</div>` : ''}`;
+
+  let tradeCard;
+  if (m.waiting) {
+    const w = m.waiting, th = w.theirs;
+    tradeCard = `<div class="card">
+      <div class="card-title">Waiting for confirmation</div>
+      <div class="wait"><span class="spinner" aria-hidden="true"></span>
+        <div>Waiting for <strong>${esc(w.other)}</strong> to record the trade: you ${w.side === 'sell' ? 'sold' : 'bought'}
+        <strong>${shares$(w.shares)}</strong> at <strong>${money(w.price)}</strong> per share ${w.side === 'sell' ? 'to' : 'from'} ${esc(w.other)}.</div></div>
+      ${th ? `<div class="mismatch"><strong>${esc(w.other)} recorded something different:</strong>
+        they ${th.side === 'sell' ? 'sold' : 'bought'} ${shares$(th.shares)} at ${money(th.price)} per share ${th.side === 'sell' ? 'to' : 'from'} you.
+        Agree with ${esc(w.other)} on what you traded. Then whoever recorded it wrongly cancels and records it again.</div>` : ''}
+      <div class="wait-actions"><button class="btn btn-ghost btn-sm" id="cancelBtn" ${S.busy ? 'disabled' : ''}>Cancel this trade</button>
+        <span class="none">You can cancel until ${esc(w.other)} records it.</span></div>
+      ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
+    </div>`;
+  } else {
+    tradeCard = `<div class="card">
+      <div class="card-title">Record a trade</div>
+      ${line('sell', 'sold', 'to')}
+      ${line('buy', 'bought', 'from')}
+      ${dl}
+    </div>`;
+  }
+
+  const trades = m.trades.length ? `<table><thead><tr><th>Time</th><th></th><th class="r">Shares</th><th class="r">Price</th><th>With</th></tr></thead><tbody>
+      ${m.trades.slice().reverse().map(t => `<tr><td>${time$(t.time)}</td><td>${t.side === 'sell' ? 'Sold' : 'Bought'}</td>
+        <td class="r">${t.shares}</td><td class="r">${money(t.price)}</td><td>${esc(t.other)}</td></tr>`).join('')}</tbody></table>`
+    : `<p class="none">No trades yet.</p>`;
+
+  return `<header><h1>Trading Game — Firms &amp; Markets</h1><span class="meta">${esc(m.alias)}</span></header>
+  <div class="container">
+    ${S.test ? `<div class="test-bar">Test trader — not shown on the price board. Log in as TestA and TestB in two browsers to try a trade.</div>` : ''}
+    <div class="card alias-card">
+      <div><div class="you">You are</div><div class="alias">${esc(m.alias)}</div></div>
+      <div class="val-box">${S.showVal
+        ? `<div class="val-shown">Your valuation: <strong>${money(m.valuation)}</strong> per share</div>`
+        : `<button class="btn btn-ghost btn-sm" id="valBtn">Show my valuation</button>`}</div>
+    </div>
+    ${stateNote}
+    ${S.flash ? `<div class="alert alert-ok">${S.flash}</div>` : ''}
+    <div class="info-grid">
+      <div class="info-box"><div class="lbl">Cash</div><div class="val">${money(m.cash)}</div></div>
+      <div class="info-box"><div class="lbl">Shares</div><div class="val">${m.shares}</div></div>
+      <div class="info-box"><div class="lbl">Value of shares</div><div class="val">${money(value)}</div></div>
+      <div class="info-box"><div class="lbl">Total wealth</div><div class="val">${money(wealth)}</div></div>
+      <div class="info-box"><div class="lbl">Gain since start</div><div class="val ${gain > 0 ? 'pos' : gain < 0 ? 'neg' : ''}">${gain > 0 ? '+' : ''}${money(gain)}</div></div>
+      <div class="info-box"><div class="lbl">Trades</div><div class="val">${m.trades.length}</div></div>
+    </div>
+    ${state === 'closed' ? '' : tradeCard}
+    <div class="card"><div class="card-title">Your trades</div>${trades}</div>
+    <details class="card"><summary>How it works</summary>${howToPlay()}</details>
+  </div>`;
+}
+
+// ── Render & wire ────────────────────────────────────────────────────────────
+// Re-rendering keeps whatever the student has typed (and the focus).
+function render() {
+  const keep = {}, focus = document.activeElement && document.activeElement.id;
+  document.querySelectorAll('#app input').forEach(i => keep[i.id] = i.value);
+  const how = document.querySelector('details.card'); const howOpen = how && how.open;
+  document.getElementById('app').innerHTML = S.screen === 'start' ? renderStart() : renderGame();
+  for (const [id, v] of Object.entries(keep)) { const i = document.getElementById(id); if (i) i.value = v; }
+  if (howOpen) document.querySelector('details.card').open = true;
+  if (focus) { const f = document.getElementById(focus); if (f) f.focus({ preventScroll: true }); }
+
+  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  const enter = (ids, fn) => ids.forEach(id => on(id, 'keydown', e => e.key === 'Enter' && fn()));
+  const go = () => login(document.getElementById('codeIn').value);
+  on('loginBtn', 'click', go); enter(['codeIn'], go);
+  for (const side of ['sell', 'buy']) {
+    on(side + 'Btn', 'click', () => submitTrade(side));
+    enter([side + 'Q', side + 'P', side + 'W'], () => submitTrade(side));
+  }
+  on('cancelBtn', 'click', cancelTrade);
+  on('valBtn', 'click', () => { S.showVal = true; render(); setTimeout(() => { S.showVal = false; render(); }, 10000); });
+}
+function clearForm(side) {
+  ['Q', 'P', 'W'].forEach(k => { const i = document.getElementById(side + k); if (i) i.value = ''; });
+}
+
+// Keep the page up to date: often while a trade is waiting, otherwise now and then
+async function poll() {
+  if (S.screen === 'game' && S.code && !S.busy) { try { await refresh(); } catch (e) { /* offline: try again later */ } }
+  setTimeout(poll, S.me && S.me.waiting ? POLL_WAITING_MS : POLL_IDLE_MS);
+}
+
+// Start: continue in this browser if this code is still in the current class
+(async () => {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { /* ignore */ }
+  const t = saved && traderForCode(saved.code);
+  if (t && SHEET_URL) {
+    Object.assign(S, { code: saved.code, alias: t.alias, test: t.test, classId: saved.classId, screen: 'game' });
+    render();
+    try { await refresh(); } catch (e) { S.err = 'Could not connect. Retrying…'; render(); }
+  } else render();
+  setTimeout(poll, POLL_IDLE_MS);
+})();
+</script>
+</body>
+</html>

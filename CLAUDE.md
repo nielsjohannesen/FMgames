@@ -17,6 +17,10 @@ its own folder (`index.html`, plus shared files where needed).
   `?demo` shows made-up data)
 - `tools/pricing-sheet.gs` — Google Apps Script the professor pastes into a Google
   Sheet; `tools/pricing-sheet-setup.md` — step-by-step setup guide for the professor
+- `trading-game/` — the trading game: `index.html` (students), `board.html` (price
+  board for the class monitor, unlinked; `?demo`), `model.js` (shared settings);
+  `tools/trading-sheet.gs` + `tools/trading-sheet-setup.md` (its OWN Google Sheet);
+  `tools/make-trading-codes.js` makes the alias + code slips (output git-ignored)
 - Future games each get their own subfolder
 - `tools/make-pricing-codes.js` — makes the printable group-code slips
   (output is git-ignored; never commit the codes)
@@ -189,6 +193,47 @@ All defined in `pricing-game/model.js`:
   Don't change `simulate()` or the seed formula during a teaching term — that
   would change every group's results
 
+## The trading game (first class of the course)
+Students get 3 shares + cash and a private valuation, walk around the room and
+trade face to face; the price board on the class monitor shows every confirmed
+trade (price vs time since trading started) and dings for each one.
+
+- LOG-IN: slip with a public ALIAS (single fun word, e.g. Otter) and a secret
+  4-character CODE (`codeFor(i)`, `ALIASES[i]` in `model.js`; 80 slips; change
+  `CODE_SALT` for new codes). No name prompt (professor's choice). Same slips every
+  class; "Start new class" on the board resets everything
+- VALUATIONS handed out by the SHEET in log-in order from `VAL_CYCLE` (21 values
+  30..50, each once per cycle: 40, then mirror pairs 30&50, 35&45, …), so any number
+  of students is balanced around 40; 63 = three of each. Test traders TestA/AAAA
+  (v35) and TestB/BBBB (v45) don't use up valuations, can only trade with each
+  other, never on the board. `VAL_CYCLE` and the test traders are duplicated in
+  `tools/trading-sheet.gs` — keep them in sync
+- PORTFOLIO: `SHARES = 3`, cash = `START_WEALTH` (300) − 3 × valuation (professor's
+  past manual setup). With whole shares the predicted equilibrium is ~$40–41
+  (buyers can afford a 4th share at $40); the board's dashed line says $40
+- TRADES: both sides record ("I just sold X shares at $Y per share to ALIAS" /
+  "bought … from ALIAS"); the sheet confirms only when both match (opposite sides,
+  same shares, same price). One waiting trade per student; it can be cancelled
+  until confirmed; a mismatch shows both versions. Confirmed trades are FINAL (no
+  undo, professor's choice). No short selling/borrowing, whole shares, price > $100
+  asks "are you sure?". Trades only while the professor has trading open
+  (Start/Stop trading on the board)
+- Student page shows alias, cash, shares, value of shares, total wealth, gain vs
+  $300, own trades; valuation itself behind "Show my valuation" (10 s). Polls the
+  sheet every 3 s while waiting, 8 s otherwise; re-rendering keeps typed input.
+  Code + class remembered in localStorage (`fmgames-trading-v1`); a new class sends
+  the browser back to log-in
+- Board polls every 3 s; Web Audio ding per new trade (max 6 per refresh; needs a
+  click on the page first); "Show predicted equilibrium" checkbox; debrief view
+  (supply/demand, efficiency) POSTPONED by the professor
+- Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
+  side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
+  trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.
+  the partner's mismatching version, aliases in class for autocomplete). Class ids
+  are "C<ms>" (never date-like); code column is text-formatted
+- `SHEET_URL` in `trading-game/model.js` is EMPTY until the professor sets up the
+  sheet (setup guide). Same testing rule as the pricing game: local stand-in only
+
 ## To do
 - Polish the pricing game:
   - Calibrate demand parameters once the professor decides on target price range
@@ -198,6 +243,7 @@ All defined in `pricing-game/model.js`:
     This cloud environment ("FMgames") allows script.google.com and
     script.googleusercontent.com so Claude can test against the sheet
   - Option to add fixed costs per shop per round
+- Trading game: connect the professor's sheet (`SHEET_URL`), debrief view later
 - New games (discussed with professor):
   - A market entry / Cournot competition game
   - A bargaining / negotiation game
