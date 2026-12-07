@@ -18,7 +18,7 @@
   --bar:   #2563eb;
   --bar-neg: #dc2626;
   /* one colour per round (validated categorical palette, fixed order) */
-  --r1: #257de0; --r2: #f47230; --r3: #00b894; --r4: #f2a600; --r5: #ee7fac;
+  --r1: #257de0; --r2: #f47230; --r3: #00b894; --r4: #f2a600; --r5: #ee7fac; --r6: #008a17;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; }
@@ -124,7 +124,7 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
     <div class="notes" id="notes"></div>
   </div>
 </div>
-<script src="model.js?v=3"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
+<script src="model.js?v=4"></script>  <!-- bump ?v= when model.js changes, so browsers never mix old and new -->
 <script>
 // Professor's live scoreboard. Reads every submitted round from the Google Sheet
 // (SHEET_URL in model.js), recomputes each group's sales from its prices with the
@@ -200,8 +200,8 @@ function groups() {
     if (r.session !== g.sessions[0] || g.rounds[r.round]) continue;   // only the first play-through counts
     const sales = simulate(r.group, r.round + 2, r.price);            // recompute: trust prices, not reported numbers
     if (Array.isArray(r.sales) && r.sales.join() !== sales.join()) g.mismatch = true;
-    const cost = costIn(r.round);
-    g.rounds[r.round] = { price: r.price, cost, units: sum(sales), profit: (r.price - cost) * sum(sales) };
+    const units = sum(sales), cost = totalCost(r.round, units);         // incl. free units and fixed expense (round 6)
+    g.rounds[r.round] = { price: r.price, cost, units, profit: r.price * units - cost };
   }
   for (const g of byGroup.values()) {
     g.done = 0; while (g.rounds[g.done + 1]) g.done++;                 // rounds completed in a row
@@ -286,12 +286,12 @@ function render() {
       const ps = parts(g).filter(p => p.v > 0), ns = parts(g).filter(p => p.v < 0);
       ps.forEach((p, i) => {
         const a = scale(right), bEnd = scale(right + p.v); right += p.v;
-        out += `<div class="seg-r pos ${i === ps.length - 1 ? 'end' : ''} ${p.round === 1 ? 'light-text' : ''}"
+        out += `<div class="seg-r pos ${i === ps.length - 1 ? 'end' : ''} ${p.round === 1 || p.round === 6 ? 'light-text' : ''}"
                  style="left:${a}%;width:${bEnd - a}%;background:var(--r${p.round})">${px(bEnd - a) >= 26 ? 'R' + p.round : ''}</div>`;
       });
       ns.forEach((p, i) => {
         const a = scale(left + p.v), bEnd = scale(left); left += p.v;
-        out += `<div class="seg-r neg ${i === ns.length - 1 ? 'end' : ''} ${p.round === 1 ? 'light-text' : ''}"
+        out += `<div class="seg-r neg ${i === ns.length - 1 ? 'end' : ''} ${p.round === 1 || p.round === 6 ? 'light-text' : ''}"
                  style="left:${a}%;width:${bEnd - a}%;background:var(--r${p.round})">${px(bEnd - a) >= 26 ? 'R' + p.round : ''}</div>`;
       });
       // the label shows the net total, at the end of the gains (or of the losses if there are no gains)
@@ -337,7 +337,7 @@ function wireTips(ready, k) {
     row.onmousemove = e => {
       const rowsHtml = Array.from({ length: k }, (_, i) => {
         const r = g.rounds[i + 1];
-        return `<tr><td>Round ${i + 1}</td><td class="r">${price$(r.price)}</td><td class="r">cost ${money(r.cost)}</td><td class="r">${r.units.toLocaleString('en-US')} units</td><td class="r">${money(r.profit)}</td></tr>`;
+        return `<tr><td>Round ${i + 1}</td><td class="r">${price$(r.price)}</td><td class="r">costs ${money(r.cost)}</td><td class="r">${r.units.toLocaleString('en-US')} units</td><td class="r">${money(r.profit)}</td></tr>`;
       }).join('');
       tip.innerHTML = `<strong>Group ${g.group}</strong> · total ${money(g.total)}<table>${rowsHtml}</table>`;
       const br = board.getBoundingClientRect();
@@ -413,8 +413,8 @@ function demoRows() {
   const r = rng32(12345), rows = [], start = new Date();
   start.setMinutes(0, 0, 0); start.setHours(start.getHours() - 1);
   // morning class: groups 1–10, all five rounds
-  for (let g = 1; g <= 10; g++) for (let round = 1; round <= 5; round++) {
-    const p = [11, 12, 13, 15, 10][round - 1] + Math.floor(r() * 5) - 2;
+  for (let g = 1; g <= 10; g++) for (let round = 1; round <= ROUNDS; round++) {
+    const p = [11, 12, 13, 15, 10, 13][round - 1] + Math.floor(r() * 5) - 2;
     rows.push({ received: new Date(start.getTime() - 4 * 3600000 + (round * 8 + g) * 60000).toISOString(), group: g, round, price: p,
                 cost: costIn(round), sales: simulate(g, round + 2, p), session: 'am' + g, id: `am${g}-${round}` });
   }

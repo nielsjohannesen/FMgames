@@ -31,7 +31,7 @@ CSS variables in `:root` at the top of each file (`--navy`, `--blue`, …).
 
 ## The pricing game
 Student groups manage 10 shops and try to find the profit-maximising price
-over 5 rounds, learning to infer a hidden demand function from noisy sales data.
+over 6 rounds, learning to infer a hidden demand function from noisy sales data.
 
 ### Mechanics
 - Groups enter a group number (1–999) AND a 4-character group code at the start.
@@ -62,7 +62,7 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
   steep implied slope (−35.85 vs −20) pointing to ~$10.50 instead of $13.
   Don't change `HIST_GROUP`, `HIST_P`, `A`, `B`, `NOISE_SD` or the seed formula
   without asking — any of these would change the history
-- Over 5 rounds they set one price → all 10 shops simulate sales independently
+- Over 6 rounds they set one price → all 10 shops simulate sales independently
 - MINIMAL INFORMATION MODE (`SHOW_FINANCIALS = false`, professor's choice):
   students see only the price, the unit cost and the units sold in each shop.
   No totals, revenue, profit, "best round" or total-profit box anywhere. One
@@ -76,7 +76,12 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 - Prices at or below unit cost ask for confirmation before submitting
 - After each round a one-line confirmation that the price was recorded
 - "How it works" is shown in full on the start screen; in the game it is folded
-  (click to open) from round 1 on. End screen says just "Game complete!"
+  (click to open) from round 1 on.
+- END OF GAME ONLY (`SHOW_FINAL_PROFIT = true`, professor's choice 2026-12-07): after
+  the last price, "Game complete! Your total profit across all 6 rounds is $X", and
+  the table gets Revenue, Costs, Profit columns per round (– for history) plus a
+  Total row. The end-screen "Copy data" adds Fixed Expense, Revenue, Costs, Profit.
+  During the game the minimal-information rules below still apply
 - Progress (group + prices entered) is saved in localStorage
   (`fmgames-pricing-v2`), so a refresh doesn't lose the game
 - The sales table has a "Unit cost" column after Price (each row's own cost)
@@ -85,17 +90,26 @@ over 5 rounds, learning to infer a hidden demand function from noisy sales data.
 
 Deliberately NOT included (professor's decision — part of the learning is
 making sense of raw data, and choices must feel final):
-- no charts, no average-per-shop column, no totals/revenue/profit or other derived hints
+- no charts, no average-per-shop column, no totals/revenue/profit or other derived
+  hints DURING the game (profit is only revealed at the very end, see above)
 - no "Start over" button; there is no way to restart from the page
 
 ### Demand model (hidden from students)
 - Q per shop = 400 − 20×P + 40×Z, Z ~ N(0, 1), rounded UP to an integer (min 0)
   (taken from the professor's earlier, manually run version of the game)
-- Unit cost changes during the game (`ROUND_COST = [6, 6, 6, 10, 0]`; `COST = 6`
+- Unit cost changes during the game (`ROUND_COST = [6, 6, 6, 10, 0, 6]`; `COST = 6`
   is the starting cost, also used for the historical data). This cost shock is a
   critical part of the game: students are only told costs "may change later";
-  the new cost is announced at the start of round 4 and round 5 (amber notice +
+  the new cost is announced at the start of rounds 4, 5 and 6 (amber notice +
   amber unit-cost box)
+- ROUND 6 (added 2026-12-07): the first 1,000 units (all 10 shops together,
+  `FREE_UNITS`) cost $0, each further unit $6, plus an unexpected one-off expense
+  of $5,000 (`FIXED_COST`) paid whatever the price. `totalCost(round, units)` in
+  `model.js` is used by the game and the scoreboard. Shown as "$0/$6*" with a
+  footnote. Best price is still $13 (~1,400 units > 1,000, so the last unit costs
+  $6): the lesson is that sunk/fixed and inframarginal costs don't move the price.
+  No below-cost confirmation in round 6. The game reports `cost: 6` (the
+  marginal cost) to the sheet, so the sheet script needed no change
 - Profit-maximising price = (20 + cost) / 2: $13 at cost 6 (~140 units/shop,
   ~$980 profit/shop/round), $15 at cost 10, $10 at cost 0
 - Noise is pseudo-random, seeded by (group number, round, shop):
@@ -120,7 +134,7 @@ making sense of raw data, and choices must feel final):
   round k" (defaults to the latest round at least half the groups finished),
   "Show prices", hover = round-by-round details
 - "Split by round" (default on): each bar is stacked, one segment per round
-  (colours --r1..--r5, a validated categorical palette; segments labelled R1..R5
+  (colours --r1..--r6, a validated categorical palette; segments labelled R1..R6
   where wide enough, legend above). Gains stack right from zero, losses left;
   the value label is the net total
 - Classes (replaced the old "Today only" filter): "Start new class" button POSTs
@@ -159,9 +173,10 @@ making sense of raw data, and choices must feel final):
 All defined in `pricing-game/model.js`:
 - `A`, `B` — demand intercept and slope
 - `NOISE_SD` — noise per shop
-- `COST` — starting unit cost; `ROUND_COST` — unit cost in each game round
+- `COST` — starting unit cost; `ROUND_COST` — unit cost in each game round;
+  `FREE_UNITS`, `FIXED_COST` — free units and one-off expense per round
 - `HIST_P` — the historical prices shown at the start (max 3: seeds 0–2 are
-  reserved for history, game rounds use seeds 3–7)
+  reserved for history, game rounds use seeds 3–8)
 - `ROUNDS`, `SHOPS` — number of rounds and shops
 
 ### Code structure
