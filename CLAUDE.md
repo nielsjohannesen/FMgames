@@ -249,19 +249,21 @@ trade (price vs time since trading started) and dings for each one.
   (green gain / red loss / grey no change), podium with medals, stats: students, gains,
   losses, no change, total gains from trade. Nothing on the students' phones (professor's
   choice). Old script (no `scores`) → button disabled with a tooltip
-- DEBRIEF (added 2026-12-07): "Debrief" button next to Show scoreboard (only once trading is
-  stopped). The board GET then also sends `valuations` (non-test, sorted, no aliases). Six
-  steps (Back/Next, arrow keys; stats tiles hidden): 1 valuations unordered (fixed shuffle),
-  2 sorted ascending = supply = marginal cost, 3 descending = demand = marginal willingness
-  to pay, 4 both curves + predicted equilibrium (dot, dashed guides, "Predicted: $P, Q shares"),
-  5 potential gains from trade shaded between the curves up to the crossing (QUALITATIVE ONLY,
-  no $ amount — professor's choice), 6 actual average price (last 10 trades / all if fewer)
-  and shares traded vs prediction. Convention (professor's choice): each student supplies
-  SHARES shares and demands at most SHARES more, so each valuation is a step 3 shares wide;
-  `equilibrium()` finds the crossing (63 balanced students → $40, 90 shares). Bars are
-  created once and moved with CSS transforms so steps animate; the 3-s refresh doesn't
-  redraw unless the step or size changes. Colours: supply slot 1 blue, demand slot 2
-  orange, gains slot 3 green. `?demo` works (63 valuations from VAL_CYCLE)
+- DEBRIEF (added 2026-12-07, wording by the professor): "Debrief" button next to Show
+  scoreboard (only once trading is stopped). The board GET then also sends `valuations`
+  (non-test, sorted, no aliases). Five steps (Back/Next, arrow keys; stats tiles hidden), titles
+  and texts are the professor's exact wording: 1 "Your valuations" (unordered bars, fixed
+  shuffle, no x-axis label), 2 "The supply curve" (ascending), 3 "The demand curve"
+  (descending), 4 "Predicted equilibrium" (both curves, dot, dashed guides, "Predicted: $P,
+  Q shares"), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
+  QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
+  professor. Curve labels: "Supply = marginal cost", "Demand = marginal willingness to pay".
+  Convention (professor's choice): each student supplies SHARES shares and demands at most
+  SHARES more, so each valuation is a step 3 shares wide; `equilibrium()` finds the crossing
+  (63 balanced students → $40, 90 shares). Bars are created once and moved with CSS
+  transforms so steps animate; the 3-s refresh doesn't redraw unless the step or size
+  changes. Colours: supply slot 1 blue, demand slot 2 orange, gains slot 3 green. `?demo`
+  works (63 valuations from VAL_CYCLE)
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
   trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.

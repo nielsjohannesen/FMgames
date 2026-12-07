@@ -97,7 +97,6 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 #dbChart .lbl { font-size: 15px; font-weight: 700; }
 #dbChart .stair { fill: none; stroke-width: 3; stroke-linejoin: round; }
 #dbChart .guide { stroke: #1a1a1a; stroke-width: 1.5; stroke-dasharray: 5 5; }
-#dbChart .actual { stroke: var(--navy); stroke-width: 2.5; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #dbChart .vb { transition: none; } #dbChart .over { animation: none; } }
 
@@ -256,7 +255,7 @@ function render() {
   ]).map(([l, v]) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('');
 
   if (V.view === 'scores') drawScores(sc);
-  else if (V.view === 'debrief') drawDebrief(d.valuations, trades);
+  else if (V.view === 'debrief') drawDebrief(d.valuations);
   else drawChart(trades, d.trading.startedAt, state);
   document.getElementById('note').textContent = d.waiting ? `${d.waiting} trade${d.waiting === 1 ? '' : 's'} waiting for the other side to confirm.` : '';
 
@@ -376,7 +375,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // Steps from the class's valuations to supply, demand and the predicted equilibrium.
 // Simple convention (professor's choice): every student offers their SHARES shares and
 // wants at most SHARES more, so each valuation is one step SHARES shares wide.
-const DB_STEPS = 6;
+const DB_STEPS = 5;
 let DB = { sig: null, rects: [] };
 function equilibrium(vals) {   // vals sorted ascending
   const asc = vals, desc = vals.slice().reverse(), n = vals.length;
@@ -388,25 +387,20 @@ function equilibrium(vals) {   // vals sorted ascending
 }
 const priceText = e => e.lo === e.hi ? money(e.lo) : `${money(e.lo)}–${money(e.hi)}`;
 
-function drawDebrief(vals, trades) {
+function drawDebrief(vals) {
   const svg = document.getElementById('dbChart');
   const W = svg.clientWidth || 900, H = svg.clientHeight || 420;
   const m = { l: 56, r: 24, t: 20, b: 46 };
   const n = vals.length, Q = n * SHARES, e = equilibrium(vals), step = V.step;
-  const sharesTraded = trades.reduce((s, t) => s + t.shares, 0);
-  const last10 = trades.slice(-10).map(t => t.price);
-  const avg = last10.length ? Math.round(last10.reduce((a, b) => a + b, 0) / last10.length * 100) / 100 : null;
-  const avgWhat = trades.length === 1 ? 'Price of the only trade' : trades.length <= 10 ? `Average price of all ${trades.length} trades` : 'Average price of the last 10 trades';
   const yMax = 60;
   const x = q => m.l + (W - m.l - m.r) * q / Q, y = p => m.t + (H - m.t - m.b) * (1 - p / yMax);
 
   const texts = [
-    ['Your valuations', `Each bar is one student's private valuation of a share, in no particular order. ${n} students, valuations from ${money(vals[0])} to ${money(vals[n - 1])}.`],
-    ['Supply: the sellers’ marginal cost', `Order the valuations from lowest to highest; each student owns ${SHARES} shares. Selling a share costs its owner what it is worth to them, so the cheapest shares to supply come from those who value them least. The curve shows the cost of supplying one more share.`],
-    ['Demand: marginal willingness to pay', `Now from highest to lowest; each student would buy up to ${SHARES} more shares. The most eager buyers come first, and each extra share goes to the next buyer, who is willing to pay a little less.`],
-    ['The predicted equilibrium', `Supply and demand cross at <strong>${priceText(e)}</strong>. Students who value a share below that price should sell, those above it should buy: about <strong>${e.q} shares</strong> should change hands.`],
-    ['The potential gains from trade', `For every share up to the crossing, the buyer values it more than the seller. Moving these shares from low to high valuations creates value: the shaded area is the most the market can gain from trade.`],
-    ['What actually happened', trades.length ? `${avgWhat}: <strong>${money(avg)}</strong> (predicted ${priceText(e)}). Shares traded: <strong>${sharesTraded}</strong> (predicted about ${e.q}).` : 'There were no trades in this class.']
+    ['Your valuations', `Each of you received a valuation between ${money(vals[0])} and ${money(vals[n - 1])}.`],
+    ['The supply curve', 'Ordering the valuations in ascending order yields the supply curve: at every price, it shows the number of shares held by individuals whose valuation is lower than the price and who should therefore be willing to sell.'],
+    ['The demand curve', 'Ordering the valuations in descending order yields the demand curve: at every price, it shows the number of shares that can be bought by individuals with valuations higher than the price and who should therefore be willing to buy.'],
+    ['Predicted equilibrium', 'The market is in equilibrium at the intersection of the demand and supply curve: the price at which the quantity supplied equals the quantity demanded.'],
+    ['Potential gains from trade', 'When the price at which a seller is willing to sell is lower than the price at which a buyer is willing to buy, the difference is a potential gain from trade.']
   ];
   document.getElementById('dbTitle').textContent = `${step + 1}. ${texts[step][0]}`;
   document.getElementById('dbText').innerHTML = texts[step][1];
@@ -449,7 +443,7 @@ function drawDebrief(vals, trades) {
   });
 
   // Axis: students first, then shares
-  document.getElementById('dbXT').textContent = step === 0 ? 'Students (in no particular order)' :
+  document.getElementById('dbXT').textContent = step === 0 ? '' :
     step === 1 ? `Shares offered, cheapest first (each student owns ${SHARES})` :
     step === 2 ? `Shares wanted, most eager buyer first (up to ${SHARES} each)` : 'Number of shares';
   let ticks = '';
@@ -476,13 +470,6 @@ function drawDebrief(vals, trades) {
   if (step === 1) over = supplyLine + sLabel;
   if (step === 2) over = demandLine + dLabel;
   if (step >= 3) over = supplyLine + demandLine + sLabel + dLabel + guides;
-  if (step === 5 && trades.length) {
-    const qa = Math.min(sharesTraded, Q);
-    over += `<line class="actual" x1="${m.l}" x2="${W - m.r}" y1="${y(avg)}" y2="${y(avg)}"/>
-      <text class="lbl" x="${W - m.r - 6}" y="${y(avg) + (avg >= pMid ? 20 : -8)}" text-anchor="end" style="fill:var(--navy)">Actual: ${avgWhat.charAt(0).toLowerCase() + avgWhat.slice(1)} ${money(avg)}</text>
-      <line class="actual" x1="${x(qa)}" x2="${x(qa)}" y1="${m.t}" y2="${y(0)}"/>
-      <text class="lbl" x="${x(qa) + 6}" y="${m.t + 14}" style="fill:var(--navy)">Actual: ${sharesTraded} shares traded</text>`;
-  }
   document.getElementById('dbOver').innerHTML = over ? `<g class="over">${over}</g>` : '';
 
   // Potential gains from trade: between demand (above) and supply (below), up to the crossing

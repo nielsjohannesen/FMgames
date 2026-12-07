@@ -58,7 +58,7 @@ request. After merging, the game is live.
 - **Debrief:** after Stop trading, the **Debrief** button steps through your class's own
   valuations (no names): unordered → sorted into the supply curve (marginal cost) → the
   demand curve (marginal willingness to pay) → the predicted equilibrium → the potential
-  gains from trade → what actually happened. Use **Next/Back** or the arrow keys. Rehearse
+  gains from trade. Use **Next/Back** or the arrow keys. Rehearse
   any time with `…/board.html?demo` (Stop trading, then Debrief).
 - **Predicted equilibrium:** tick the box to draw the dashed $40 line (for the debrief).
 - **Your test traders:** codes **AAAA** (TestA) and **BBBB** (TestB). Log in as both in
