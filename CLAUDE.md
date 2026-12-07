@@ -199,7 +199,8 @@ trade face to face; the price board on the class monitor shows every confirmed
 trade (price vs time since trading started) and dings for each one.
 
 - LOG-IN: slip with a public ALIAS (single fun word, e.g. Otter) and a secret
-  4-character CODE (`codeFor(i)`, `ALIASES[i]` in `model.js`; 80 slips; change
+  4-character CODE (`codeFor(i)`, `ALIASES[i]` in `model.js`; 80 slips; 20 hard
+  aliases replaced by simple words on 2026-12-07 (codes unchanged); change
   `CODE_SALT` for new codes). No name prompt (professor's choice). Same slips every
   class; "Start new class" on the board resets everything
 - VALUATIONS handed out by the SHEET in log-in order from `VAL_CYCLE` (21 values
@@ -218,13 +219,21 @@ trade (price vs time since trading started) and dings for each one.
   undo, professor's choice). No short selling/borrowing, whole shares, price > $100
   asks "are you sure?". Trades only while the professor has trading open
   (Start/Stop trading on the board)
-- Student page shows alias, cash, shares, value of shares, total wealth, gain vs
-  $300, own trades; valuation itself behind "Show my valuation" (10 s). Polls the
+- Student page (simplified 2026-12-07, professor's layout): log-in screen = traders
+  illustration (inline SVG) + "Enter the trading game" + code box. Main screen, top
+  to bottom: alias + valuation (always shown), "Record a trade", balance sheet
+  (Total wealth with gain since start / Cash / X shares × valuation = value), own
+  trades, folded "How it works". "Log out" in the header (back to log-in; the
+  portfolio stays in the sheet, logging in again continues it). Polls the
   sheet every 3 s while waiting, 15 s otherwise (Apps Script concurrency); re-rendering keeps typed input.
   Code + class remembered in localStorage (`fmgames-trading-v1`); a new class sends
   the browser back to log-in
 - Board polls every 3 s; Web Audio ding per new trade (max 6 per refresh; needs a
-  click on the page first); "Show predicted equilibrium" checkbox; debrief view
+  click on the page first). Price axis FIXED to $30–$50 (`PRICE_LO/HI` from
+  `VAL_CYCLE`); prices outside are drawn on the edge as red triangles (▲ above,
+  ▼ below) with a legend; stats keep the true prices. Thin dotted line joins the
+  trades in time order. "Show predicted equilibrium" checkbox does NOT say $40
+  (students don't know the valuation distribution); the line label does; debrief view
   (supply/demand, efficiency) POSTPONED by the professor
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
