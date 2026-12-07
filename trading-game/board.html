@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Trading Game — Price board</title>
+<style>
+:root {
+  --navy: #1a2744;
+  --bg: #f5f5f0;
+  --card: #ffffff;
+  --border: #e2e2dc;
+  --muted: #6b7280;
+  --dot: #257de0;          /* single series: categorical slot 1 */
+  --grid: #ecece6;
+  --axis: #9ca3af;
+  --eq: #1a1a1a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; }
+header { background: var(--navy); color: #fff; padding: 0.9rem 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+header h1 { font-size: 1.15rem; font-weight: 600; }
+.status { font-size: 0.85rem; opacity: 0.8; display: flex; align-items: center; gap: 0.45rem; }
+.status .led { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+.status.err .led { background: #f87171; } .status.demo .led { background: #fbbf24; }
+.container { max-width: 1200px; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+
+.controls { display: flex; align-items: center; gap: 0.75rem 1.1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.btn { padding: 0.5rem 0.9rem; background: var(--navy); color: #fff; border: none; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
+.btn:hover { background: #0f1a33; } .btn:disabled { opacity: 0.5; cursor: default; }
+.btn-go { background: #15803d; } .btn-go:hover { background: #116932; }
+.btn-stop { background: #b91c1c; } .btn-stop:hover { background: #991b1b; }
+.check { font-size: 0.9rem; color: #333; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none; }
+.state { font-size: 0.95rem; font-weight: 600; }
+.state.open { color: #15803d; } .state.closed { color: #b91c1c; } .state.not { color: var(--muted); }
+.spacer { flex: 1; }
+
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 1rem; }
+.stat .lbl { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.stat .val { font-size: 1.9rem; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; margin-top: 0.15rem; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem 1.5rem 1rem; position: relative; }
+.title { font-size: 1.35rem; font-weight: 700; color: var(--navy); }
+.sub { font-size: 0.95rem; color: var(--muted); margin: 0.2rem 0 0.6rem; }
+#chart { width: 100%; height: 62vh; min-height: 320px; display: block; }
+#chart text { font-size: 13px; fill: #555; font-variant-numeric: tabular-nums; }
+#chart .ax-title { font-size: 13px; fill: var(--muted); }
+#chart .dot { fill: var(--dot); stroke: #fff; stroke-width: 2; }
+#chart .dot.new { animation: pop 0.9s ease-out; }
+@keyframes pop { 0% { r: 16; opacity: 0.4; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #chart .dot.new { animation: none; } }
+#chart .hit { fill: transparent; cursor: default; }
+#chart .eq { stroke: var(--eq); stroke-width: 2; stroke-dasharray: 6 5; }
+#chart .eq-label { font-size: 14px; font-weight: 600; fill: var(--eq); }
+.empty-msg { position: absolute; inset: 40% 0 auto 0; text-align: center; color: var(--muted); font-size: 1.1rem; pointer-events: none; }
+.tip { position: absolute; z-index: 5; pointer-events: none; background: #1a1a1a; color: #fff; font-size: 0.85rem; padding: 0.45rem 0.65rem; border-radius: 6px; white-space: nowrap; display: none; font-variant-numeric: tabular-nums; }
+.setup { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; font-size: 0.95rem; line-height: 1.5; }
+.setup a { color: inherit; }
+.note { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } .stat .val { font-size: 1.4rem; } header { padding: 0.75rem 1rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trading Game — Price board</h1>
+  <div class="status" id="status"><span class="led"></span><span id="statusText">Connecting…</span></div>
+</header>
+<div class="container">
+  <div id="setup"></div>
+  <div class="controls">
+    <button class="btn" id="newClassBtn">Start new class</button>
+    <button class="btn btn-go" id="tradeBtn">Start trading</button>
+    <span class="state" id="state"></span>
+    <span class="spacer"></span>
+    <label class="check"><input type="checkbox" id="eqChk"> <span id="eqLbl">Show predicted equilibrium</span></label>
+    <label class="check"><input type="checkbox" id="soundChk" checked> Sound</label>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="card">
+    <div class="title">Trading prices</div>
+    <div class="sub" id="sub">Each dot is one confirmed trade · bigger dots = more shares</div>
+    <svg id="chart" role="img" aria-label="Trading prices over time"></svg>
+    <div class="empty-msg" id="emptyMsg"></div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <div class="note" id="note"></div>
+</div>
+<script src="model.js?v=1"></script>
+<script>
+// Professor's price board for the class monitor. Reads the confirmed trades of the
+// current class from the Google Sheet (SHEET_URL in model.js) every few seconds and
+// plays a short sound for each new trade. Open with ?demo to preview with made-up trades.
+
+const REFRESH_MS = 3000;
+const DEMO = new URLSearchParams(location.search).has('demo');
+document.getElementById('eqLbl').textContent = `Show predicted equilibrium (${money(VAL_CENTER)})`;
+
+const V = { data: null, error: null, loadedAt: null, seen: null, showEq: false, sound: true, busy: false };
+
+// ── Data ─────────────────────────────────────────────────────────────────────
+async function load() {
+  if (DEMO) { demoTick(); V.loadedAt = new Date(); V.error = null; return; }
+  if (!SHEET_URL) { V.error = 'setup'; return; }
+  try {
+    const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'bad response');
+    V.data = out; V.loadedAt = new Date(); V.error = null;
+  } catch (e) { V.error = String(e.message || e); }
+}
+async function post(body) {
+  if (DEMO) return demoPost(body);
+  const res = await fetch(SHEET_URL, { method: 'POST', body: JSON.stringify(body) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'not stored');
+}
+
+// ── Sound: a short "ding" per new trade (Web Audio, no files) ────────────────
+let audio = null;
+function unlockAudio() {   // browsers only allow sound after a click on the page
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { /* no audio */ }
+}
+document.addEventListener('click', unlockAudio);
+function ding(delay = 0) {
+  if (!V.sound || !audio || audio.state !== 'running') return;
+  const t = audio.currentTime + delay;
+  for (const [f, g] of [[1318.5, 0.18], [2637, 0.05]]) {   // a bell-like tone: E6 plus an overtone
+    const o = audio.createOscillator(), a = audio.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.01); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.connect(a).connect(audio.destination); o.start(t); o.stop(t + 0.65);
+  }
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function render() {
+  const d = V.data || { trades: [], trading: { state: 'not started', startedAt: null }, traders: 0, waiting: 0 };
+  const st = document.getElementById('status'), stT = document.getElementById('statusText');
+  st.className = 'status' + (DEMO ? ' demo' : V.error ? ' err' : '');
+  stT.textContent = DEMO ? 'Demo data' : V.error === 'setup' ? 'Not connected' :
+    V.error ? `Connection problem — retrying (${V.error})` : V.loadedAt ? `Live · updated ${V.loadedAt.toLocaleTimeString()}` : 'Connecting…';
+  document.getElementById('setup').innerHTML = V.error === 'setup' ? `<div class="setup">
+    <strong>The price board is not connected to a Google Sheet yet.</strong> Follow the setup guide, then put the
+    web-app address in <code>SHEET_URL</code> in <code>trading-game/model.js</code>.
+    Meanwhile you can <a href="?demo">preview the board with demo trades</a>.</div>` : '';
+
+  const state = d.trading.state;
+  const btn = document.getElementById('tradeBtn');
+  btn.textContent = state === 'open' ? 'Stop trading' : state === 'closed' ? 'Reopen trading' : 'Start trading';
+  btn.className = 'btn ' + (state === 'open' ? 'btn-stop' : 'btn-go');
+  btn.disabled = !DEMO && !!V.error;
+  document.getElementById('newClassBtn').disabled = !DEMO && !!V.error;
+  const se = document.getElementById('state');
+  se.className = 'state ' + (state === 'open' ? 'open' : state === 'closed' ? 'closed' : 'not');
+  se.textContent = state === 'open' ? '● Trading is open' : state === 'closed' ? 'Trading has ended' : 'Trading has not started';
+
+  const trades = d.trades.slice().sort((a, b) => new Date(a.time) - new Date(b.time));
+  const prices = trades.map(t => t.price), last10 = prices.slice(-10);
+  const sharesTraded = trades.reduce((s, t) => s + t.shares, 0);
+  document.getElementById('stats').innerHTML = [
+    ['Traders logged in', d.traders],
+    ['Trades', trades.length],
+    ['Shares traded', sharesTraded],
+    ['Last price', prices.length ? money(prices[prices.length - 1]) : '–'],
+    ['Average, last 10 trades', last10.length ? money(Math.round(last10.reduce((a, b) => a + b, 0) / last10.length * 100) / 100) : '–']
+  ].map(([l, v]) => `<div class="stat"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('');
+
+  drawChart(trades, d.trading.startedAt, state);
+  document.getElementById('note').textContent = d.waiting ? `${d.waiting} trade${d.waiting === 1 ? '' : 's'} waiting for the other side to confirm.` : '';
+
+  // sound for trades we haven't seen yet (not for the ones already there when the board opened)
+  const ids = trades.map(t => t.time + '|' + t.price + '|' + t.shares);
+  if (V.seen) {
+    const fresh = ids.filter(id => !V.seen.has(id));
+    fresh.slice(0, 6).forEach((_, i) => ding(i * 0.18));
+  }
+  V.seen = new Set(ids);
+}
+
+function drawChart(trades, startedAt, state) {
+  const svg = document.getElementById('chart');
+  const W = svg.clientWidth || 900, H = svg.clientHeight || 460;
+  const m = { l: 56, r: 24, t: 14, b: 44 };
+  const t0 = startedAt ? new Date(startedAt).getTime() : (trades.length ? new Date(trades[0].time).getTime() : Date.now());
+  const secs = t => Math.max(0, (new Date(t).getTime() - t0) / 1000);
+  const now = state === 'open' ? (Date.now() - t0) / 1000 : (trades.length ? secs(trades[trades.length - 1].time) : 0);
+  const xMax = Math.max(300, Math.ceil((Math.max(now, ...trades.map(t => secs(t.time))) + 30) / 60) * 60);
+  // price axis: at least 25–55, widened for unusual prices (capped at 0–100; anything beyond sits on the edge)
+  const ps = trades.map(t => t.price);
+  const yMin = Math.max(0, Math.floor(Math.min(25, ...ps.map(p => p - 3)) / 5) * 5);
+  const yMax = Math.min(100, Math.ceil(Math.max(55, ...ps.map(p => p + 3)) / 5) * 5);
+  const x = s => m.l + (W - m.l - m.r) * s / xMax;
+  const y = p => m.t + (H - m.t - m.b) * (1 - (Math.min(yMax, Math.max(yMin, p)) - yMin) / (yMax - yMin));
+
+  let g = '';
+  const yStep = yMax - yMin > 60 ? 10 : 5;
+  for (let p = yMin; p <= yMax; p += yStep)
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/><text x="${m.l - 10}" y="${y(p) + 4}" text-anchor="end">$${p}</text>`;
+  const xStep = xMax > 1200 ? 300 : xMax > 600 ? 120 : 60;
+  for (let s = 0; s <= xMax; s += xStep)
+    g += `<line x1="${x(s)}" x2="${x(s)}" y1="${H - m.b}" y2="${H - m.b + 5}" stroke="var(--axis)"/><text x="${x(s)}" y="${H - m.b + 20}" text-anchor="middle">${fmtT(s)}</text>`;
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--axis)"/>`;
+  g += `<text class="ax-title" x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">Time since trading started (minutes)</text>`;
+  if (V.showEq) g += `<line class="eq" x1="${m.l}" x2="${W - m.r}" y1="${y(VAL_CENTER)}" y2="${y(VAL_CENTER)}"/>
+      <text class="eq-label" x="${W - m.r - 6}" y="${y(VAL_CENTER) - 8}" text-anchor="end">Predicted equilibrium ${money(VAL_CENTER)}</text>`;
+  const r = n => n >= 3 ? 8 : n === 2 ? 6.5 : 5;
+  trades.forEach((t, i) => {
+    const id = t.time + '|' + t.price + '|' + t.shares, isNew = V.seen && !V.seen.has(id);
+    g += `<circle class="dot${isNew ? ' new' : ''}" cx="${x(secs(t.time))}" cy="${y(t.price)}" r="${r(t.shares)}"/>`;
+    g += `<circle class="hit" data-i="${i}" cx="${x(secs(t.time))}" cy="${y(t.price)}" r="12"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  document.getElementById('emptyMsg').textContent = trades.length ? '' :
+    state === 'open' ? 'Waiting for the first trade…' : state === 'closed' ? 'No trades in this class.' : 'Trading has not started yet.';
+
+  const tip = document.getElementById('tip'), card = svg.parentElement;
+  svg.querySelectorAll('.hit').forEach(c => {
+    c.onmouseenter = () => {
+      const t = trades[+c.dataset.i];
+      tip.textContent = `${t.shares} share${t.shares === 1 ? '' : 's'} at ${money(t.price)} · ${fmtT(secs(t.time))}`;
+      tip.style.display = 'block';
+      const cr = card.getBoundingClientRect(), br = c.getBoundingClientRect();
+      tip.style.left = (br.left - cr.left + 16) + 'px'; tip.style.top = (br.top - cr.top - 34) + 'px';
+    };
+    c.onmouseleave = () => { tip.style.display = 'none'; };
+  });
+}
+
+// ── Demo data ────────────────────────────────────────────────────────────────
+let demo = null;
+function demoTick() {
+  const now = Date.now();
+  if (!demo) {
+    const start = now - 150000, trades = [];
+    for (let s = 8; s < 150; s += 4 + Math.random() * 7) trades.push(demoTrade(start + s * 1000, s));
+    demo = { start, trades, state: 'open' };
+  }
+  if (demo.state === 'open' && Math.random() < 0.45) demo.trades.push(demoTrade(now, (now - demo.start) / 1000));
+  V.data = { ok: true, trades: demo.trades, traders: 63, waiting: Math.floor(Math.random() * 4),
+             trading: { state: demo.state, startedAt: new Date(demo.start).toISOString() } };
+}
+function demoTrade(t, s) {   // prices start widely spread and settle near 40
+  const spread = 1.5 + 7 * Math.exp(-s / 90), z = (Math.random() + Math.random() + Math.random() - 1.5) * 2;   // z: roughly N(0,1)
+  return { time: new Date(t).toISOString(), shares: 1 + Math.floor(Math.random() * 3), price: Math.round(40.5 + z * spread) };
+}
+function demoPost(b) {
+  if (b.action === 'start') demo.state = 'open';
+  if (b.action === 'stop') demo.state = 'closed';
+  if (b.action === 'newClass') demo = { start: Date.now(), trades: [], state: 'not started' };
+}
+
+// ── Wiring ───────────────────────────────────────────────────────────────────
+document.getElementById('eqChk').onchange = e => { V.showEq = e.target.checked; render(); };
+document.getElementById('soundChk').onchange = e => { V.sound = e.target.checked; if (V.sound) { unlockAudio(); ding(); } };
+document.getElementById('tradeBtn').onclick = async () => {
+  unlockAudio();
+  const open = V.data && V.data.trading.state === 'open';
+  if (open && !confirm('Stop trading? Students can then no longer record trades.')) return;
+  await act({ action: open ? 'stop' : 'start' }, open ? 'stop trading' : 'start trading');
+};
+document.getElementById('newClassBtn').onclick = async () => {
+  const label = prompt('Start a new class now?\n\nAll students log in again with their slips and get new valuations and portfolios. ' +
+                       'Nothing is deleted: earlier classes stay in your Google Sheet.\n\nOptional name for this class (e.g. "Afternoon class"):', '');
+  if (label === null) return;
+  V.seen = null;   // no sounds for the switch itself
+  await act({ action: 'newClass', label: label.trim() }, 'start a new class');
+};
+async function act(body, what) {
+  const btns = ['tradeBtn', 'newClassBtn'].map(id => document.getElementById(id));
+  btns.forEach(b => b.disabled = true);
+  try { await post(body); await tick(); }
+  catch (e) { alert(`Could not ${what}: ${e.message || e}\nPlease check your internet connection and try again.`); }
+  finally { render(); }
+}
+async function tick() {
+  if (V.busy) return; V.busy = true;
+  try { await load(); render(); } finally { V.busy = false; }
+}
+window.addEventListener('resize', () => render());
+tick();
+setInterval(tick, REFRESH_MS);
+</script>
+</body>
+</html>
