@@ -240,8 +240,7 @@ trade (price vs time since trading started) and dings for each one.
   hint); prices outside are drawn on the edge as red triangles (▲ above,
   ▼ below) with the legend "Price outside range" (hover shows the price); stats keep the true prices. Thin dotted line joins the
   trades in time order. "Show predicted equilibrium" checkbox does NOT say $40
-  (students don't know the valuation distribution); the line label does; debrief view
-  (supply/demand, efficiency) POSTPONED by the professor
+  (students don't know the valuation distribution); the line label does
 - SCOREBOARD (added 2026-12-07): once trading is stopped, the board shows a "Show scoreboard"
   button (toggles with "Show price chart"; hidden again if trading reopens). The board GET
   includes `scores` ONLY when the state is 'closed': every non-test student's gain (wealth at
@@ -250,6 +249,23 @@ trade (price vs time since trading started) and dings for each one.
   (green gain / red loss / grey no change), podium with medals, stats: students, gains,
   losses, no change, total gains from trade. Nothing on the students' phones (professor's
   choice). Old script (no `scores`) → button disabled with a tooltip
+- DEBRIEF (added 2026-12-07, wording by the professor): "Debrief" button next to Show
+  scoreboard (only once trading is stopped). The board GET then also sends `valuations`
+  (non-test, sorted, no aliases). Five steps (Back/Next, arrow keys; stats tiles hidden), titles
+  and texts are the professor's exact wording: 1 "Your valuations" (unordered bars, fixed
+  shuffle, no x-axis label), 2 "The supply curve" (ascending; x axis "Number of shares
+  offered"), 3 "The demand curve" (descending; "Number of shares wanted"), 4 "Predicted equilibrium" (both curves + ONE dashed horizontal line across
+  the whole chart, labelled "Predicted price: $P"; no quantity line, no dot), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
+  QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
+  professor. Steps 2–3 have no curve labels; from step 4 on: "The demand curve traces out the
+  buyers' marginal willingness to pay" (above the demand curve, left) and "The supply curve
+  traces out the sellers' marginal cost" (below the supply curve, left).
+  Convention (professor's choice): each student supplies SHARES shares and demands at most
+  SHARES more, so each valuation is a step 3 shares wide; `equilibrium()` finds the crossing
+  (63 balanced students → $40, 90 shares). Bars are created once and moved with CSS
+  transforms so steps animate; the 3-s refresh doesn't redraw unless the step or size
+  changes. Colours: supply blue, demand RED (professor's choice), gains green. `?demo`
+  works (63 valuations from VAL_CYCLE)
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
   trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.
@@ -269,7 +285,6 @@ trade (price vs time since trading started) and dings for each one.
     This cloud environment ("FMgames") allows script.google.com and
     script.googleusercontent.com so Claude can test against the sheet
   - Option to add fixed costs per shop per round
-- Trading game: debrief view (supply/demand, efficiency) — postponed
 - New games (discussed with professor):
   - A market entry / Cournot competition game
   - A bargaining / negotiation game

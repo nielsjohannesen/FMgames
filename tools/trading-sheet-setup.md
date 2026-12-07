@@ -55,6 +55,11 @@ request. After merging, the game is live.
 - **Scoreboard:** after you click **Stop trading**, a **Show scoreboard** button appears. It
   shows every student's gain or loss as a sorted bar (green = gain, red = loss, grey = no
   change) and names only the top 3. Click **Show price chart** to go back.
+- **Debrief:** after Stop trading, the **Debrief** button steps through your class's own
+  valuations (no names): unordered → sorted into the supply curve (marginal cost) → the
+  demand curve (marginal willingness to pay) → the predicted equilibrium → the potential
+  gains from trade. Use **Next/Back** or the arrow keys. Rehearse
+  any time with `…/board.html?demo` (Stop trading, then Debrief).
 - **Predicted equilibrium:** tick the box to draw the dashed $40 line (for the debrief).
 - **Your test traders:** codes **AAAA** (TestA) and **BBBB** (TestB). Log in as both in
   two browsers to try a trade. They never appear on the board and don't use up
