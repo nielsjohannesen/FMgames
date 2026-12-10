@@ -95,10 +95,11 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 #dbChart .ax-title { font-size: 20px; fill: #000; }
 #dbChart .vc { transition: transform 0.9s ease, fill 0.6s, opacity 0.6s; }
 #dbChart .over { animation: fadein 0.6s ease 0.6s both; }
+#dbChart .band { fill: none; stroke-opacity: 0.3; stroke-linecap: round; animation: fadein 0.6s ease 0.9s both; }   /* rough straight curve over the dots */
 #dbChart .lbl { font-size: 20px; }
 #dbChart .guide { stroke: #1a1a1a; stroke-width: 1.5; stroke-dasharray: 5 5; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #dbChart .vb { transition: none; } #dbChart .over { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #dbChart .vc { transition: none; } #dbChart .over, #dbChart .band { animation: none; } }
 
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } .stat .val { font-size: 1.4rem; } header { padding: 0.75rem 1rem; } }
 </style>
@@ -419,7 +420,7 @@ function drawDebrief(vals) {
       g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/><text x="${m.l - 10}" y="${y(p) + 7}" text-anchor="end">$${p}</text>`;
     g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(yLo)}" y2="${y(yLo)}" stroke="var(--axis)"/>`;
     g += `<text class="ax-title" id="dbXT" x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle"></text><g id="dbTicks"></g>`;
-    const rad = Math.max(3, Math.min(7, 0.32 * (x(SHARES) - x(0))));
+    const rad = DB.rad = Math.max(3, Math.min(7, 0.32 * (x(SHARES) - x(0))));
     const dot = c => `<circle class="vc ${c}" cx="0" cy="0" r="${rad}"/>`;
     g += `<g id="dbArea"></g>` + vals.map(() => dot('vs')).join('') + vals.map(() => dot('vd')).join('') + `<g id="dbOver"></g>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -465,13 +466,29 @@ function drawDebrief(vals) {
 
   const asc = vals, desc = vals.slice().reverse();
   // Interpretation labels, from step 4 on: demand above its curve, supply below its curve, both on the left
-  const sLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(asc[0]) + 30}" style="fill:var(--supply)">The supply curve traces out the sellers’ marginal cost</text>`;
-  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 16}" style="fill:var(--demand)">The demand curve traces out the buyers’ marginal willingness to pay</text>`;
+  const sLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(asc[0]) + 42}" style="fill:var(--supply)">The supply curve traces out the sellers’ marginal cost</text>`;
+  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 26}" style="fill:var(--demand)">The demand curve traces out the buyers’ marginal willingness to pay</text>`;
   const pMid = (e.lo + e.hi) / 2;
   // the predicted price: one horizontal line across the whole chart (professor's choice: no quantity line)
   const guides = `<line class="guide" x1="${m.l}" x2="${W - m.r}" y1="${y(pMid)}" y2="${y(pMid)}"/>
       <text class="lbl" x="${W - m.r - 6}" y="${y(pMid) + 24}" text-anchor="end">Predicted price: ${priceText(e)}</text>`;
-  document.getElementById('dbOver').innerHTML = step >= 3 ? `<g class="over">${sLabel + dLabel + guides}</g>` : '';
+  // A broad see-through band along the best straight line through each row of dots (professor's
+  // choice): it reads as the usual straight curve while showing it is only a rough approximation.
+  // Same width all along, just wide enough to cover every dot.
+  const band = (arr, color) => {
+    const pts = arr.map((v, k) => [cx(k), y(v)]), N = pts.length;
+    const mx = pts.reduce((a, p) => a + p[0], 0) / N, my = pts.reduce((a, p) => a + p[1], 0) / N;
+    const sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0);
+    const b = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
+    const dist = Math.max(...pts.map(p => Math.abs(p[1] - my - b * (p[0] - mx)))) / Math.hypot(1, b);
+    const xa = pts[0][0], xb = pts[N - 1][0];
+    return `<line class="band" x1="${xa}" y1="${my + b * (xa - mx)}" x2="${xb}" y2="${my + b * (xb - mx)}"
+      style="stroke:${color};stroke-width:${(2 * (dist + DB.rad) + 6).toFixed(1)}"/>`;
+  };
+  const sBand = band(asc, 'var(--supply)'), dBand = band(desc, 'var(--demand)');
+  document.getElementById('dbOver').innerHTML =
+    step === 1 ? sBand : step === 2 ? dBand :
+    step >= 3 ? sBand + dBand + `<g class="over">${sLabel + dLabel + guides}</g>` : '';
 
   // Potential gains from trade: between the demand dots (above) and the supply dots (below),
   // up to where the two rows of dots cross
