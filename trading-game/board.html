@@ -93,11 +93,9 @@ header h1 { font-size: 1.15rem; font-weight: 600; }
 /* fonts like the professor's PowerPoint slides: Arial, black, large */
 #dbChart text { font-family: Arial, Helvetica, sans-serif; font-size: 20px; fill: #000; }
 #dbChart .ax-title { font-size: 20px; fill: #000; }
-#dbChart .vb { transition: transform 0.9s ease, fill 0.6s, opacity 0.6s; }
-#dbChart .vc { fill: var(--navy); transition: transform 0.9s ease, opacity 0.6s; }
+#dbChart .vc { transition: transform 0.9s ease, fill 0.6s, opacity 0.6s; }
 #dbChart .over { animation: fadein 0.6s ease 0.6s both; }
 #dbChart .lbl { font-size: 20px; }
-#dbChart .stair { fill: none; stroke-width: 3; stroke-linejoin: round; }
 #dbChart .guide { stroke: #1a1a1a; stroke-width: 1.5; stroke-dasharray: 5 5; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #dbChart .vb { transition: none; } #dbChart .over { animation: none; } }
@@ -410,7 +408,9 @@ function drawDebrief(vals) {
   document.getElementById('dbBack').disabled = step === 0;
   document.getElementById('dbNext').disabled = step === DB_STEPS - 1;
 
-  // The bars are created once per class (and size) and then moved, so steps animate
+  // The dots are created once per class (and size) and then moved, so steps animate.
+  // Each student has two dots: one for supply (blue) and one for demand (red). In step 1
+  // both sit at the student's valuation in a fixed random order (the demand dot hidden).
   const sig = [W, H, vals.join(',')].join('|');
   if (DB.sig !== sig) {
     DB.sig = sig;
@@ -419,37 +419,36 @@ function drawDebrief(vals) {
       g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/><text x="${m.l - 10}" y="${y(p) + 7}" text-anchor="end">$${p}</text>`;
     g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/>`;
     g += `<text class="ax-title" id="dbXT" x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle"></text><g id="dbTicks"></g>`;
-    g += `<g id="dbArea"></g>` + vals.map((_, i) => `<rect class="vb" data-i="${i}" width="1" height="1"/>`).join('') +
-      vals.map(() => `<circle class="vc" cx="0" cy="0" r="${Math.max(3, Math.min(7, 0.3 * (x(SHARES) - x(0))))}"/>`).join('') +
-      `<g id="dbOver"></g>`;
+    const rad = Math.max(3, Math.min(7, 0.32 * (x(SHARES) - x(0))));
+    const dot = c => `<circle class="vc ${c}" cx="0" cy="0" r="${rad}"/>`;
+    g += `<g id="dbArea"></g>` + vals.map(() => dot('vs')).join('') + vals.map(() => dot('vd')).join('') + `<g id="dbOver"></g>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = g;
-    DB.rects = [...svg.querySelectorAll('rect.vb')];
-    DB.dots = [...svg.querySelectorAll('circle.vc')];
+    DB.sDots = [...svg.querySelectorAll('circle.vs')];
+    DB.dDots = [...svg.querySelectorAll('circle.vd')];
     DB.lastStep = null;
   }
   if (DB.lastStep === step) return;   // nothing new to draw (the board refreshes every few seconds)
   DB.lastStep = step;
 
-  // Where each student's bar goes: shuffled (fixed order), ascending, or descending
+  // Where each student's dots go: shuffled (fixed order), ascending (supply) or descending (demand)
   let r = 12345;
   const rand = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
   const shuffled = vals.map((_, i) => i);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
-  const slot = new Array(n);
-  vals.forEach((_, i) => slot[i] = step === 0 ? shuffled.indexOf(i) : step === 2 ? n - 1 - i : i);
-  const gap = step === 0 ? 0.22 : 0;   // bars stand apart at first, then join into a staircase
-  const color = step === 0 ? 'var(--axis)' : step === 1 ? 'var(--supply)' : step === 2 ? 'var(--demand)' : 'var(--axis)';
-  // step 1: one small circle per student; steps 2-3: bars; from step 4 on only the curves remain
-  const opacity = step === 1 || step === 2 ? 0.85 : 0;
-  DB.rects.forEach((el, i) => {
-    const q0 = slot[i] * SHARES + gap * SHARES, w = x(SHARES * (1 - 2 * gap)) - x(0);
-    el.style.transform = `translate(${x(q0)}px, ${y(vals[i])}px) scale(${Math.max(w, 0.5)}, ${y(0) - y(vals[i])})`;
-    el.style.fill = color; el.style.opacity = opacity;
-  });
-  DB.dots.forEach((el, i) => {   // the circles slide to the top of their bar and fade as the bars appear
-    el.style.transform = `translate(${x((slot[i] + 0.5) * SHARES)}px, ${y(vals[i])}px)`;
-    el.style.opacity = step === 0 ? 1 : 0;
+  const cx = k => x((k + 0.5) * SHARES);   // a student's dot sits in the middle of their SHARES-wide step
+  const place = (el, k, v, fill, op) => {
+    el.style.transform = `translate(${cx(k)}px, ${y(v)}px)`; el.style.fill = fill; el.style.opacity = op;
+  };
+  vals.forEach((v, i) => {   // vals are sorted ascending, so i is the supply position
+    const k0 = shuffled.indexOf(i);
+    if (step === 0) {
+      place(DB.sDots[i], k0, v, 'var(--navy)', 1);
+      place(DB.dDots[i], k0, v, 'var(--navy)', 0);
+    } else {
+      place(DB.sDots[i], i, v, 'var(--supply)', step === 2 ? 0 : 1);              // step 3 shows demand only
+      place(DB.dDots[i], step === 1 ? i : n - 1 - i, v, 'var(--demand)', step === 1 ? 0 : 1);
+    }
   });
 
   // Axis: students first, then shares
@@ -464,34 +463,28 @@ function drawDebrief(vals) {
   }
   document.getElementById('dbTicks').innerHTML = ticks;
 
-  // Staircases through the sorted valuations
-  const stair = arr => arr.map((v, k) => `${x(k * SHARES).toFixed(1)},${y(v).toFixed(1)} ${x((k + 1) * SHARES).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const asc = vals, desc = vals.slice().reverse();
-  const supplyLine = `<polyline class="stair" stroke="var(--supply)" points="${stair(asc)}"/>`;
-  const demandLine = `<polyline class="stair" stroke="var(--demand)" points="${stair(desc)}"/>`;
   // Interpretation labels, from step 4 on: demand above its curve, supply below its curve, both on the left
-  const sLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(asc[0]) + 24}" style="fill:var(--supply)">The supply curve traces out the sellers’ marginal cost</text>`;
-  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 10}" style="fill:var(--demand)">The demand curve traces out the buyers’ marginal willingness to pay</text>`;
+  const sLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(asc[0]) + 30}" style="fill:var(--supply)">The supply curve traces out the sellers’ marginal cost</text>`;
+  const dLabel = `<text class="lbl" x="${x(0) + 6}" y="${y(desc[0]) - 16}" style="fill:var(--demand)">The demand curve traces out the buyers’ marginal willingness to pay</text>`;
   const pMid = (e.lo + e.hi) / 2;
   // the predicted price: one horizontal line across the whole chart (professor's choice: no quantity line)
   const guides = `<line class="guide" x1="${m.l}" x2="${W - m.r}" y1="${y(pMid)}" y2="${y(pMid)}"/>
-      <text class="lbl" x="${W - m.r - 6}" y="${y(pMid) + 21}" text-anchor="end">Predicted price: ${priceText(e)}</text>`;
-  let over = '';
-  if (step === 1) over = supplyLine;
-  if (step === 2) over = demandLine;
-  if (step >= 3) over = supplyLine + demandLine + sLabel + dLabel + guides;
-  document.getElementById('dbOver').innerHTML = over ? `<g class="over">${over}</g>` : '';
+      <text class="lbl" x="${W - m.r - 6}" y="${y(pMid) + 24}" text-anchor="end">Predicted price: ${priceText(e)}</text>`;
+  document.getElementById('dbOver').innerHTML = step >= 3 ? `<g class="over">${sLabel + dLabel + guides}</g>` : '';
 
-  // Potential gains from trade: between demand (above) and supply (below), up to the crossing
+  // Potential gains from trade: between the demand dots (above) and the supply dots (below),
+  // up to where the two rows of dots cross
   let area = '';
   if (step === 4 && e.k > 0) {
     const top = [], bot = [];
-    for (let k = 0; k < e.k; k++) {
-      top.push(`${x(k * SHARES)},${y(desc[k])}`, `${x((k + 1) * SHARES)},${y(desc[k])}`);
-      bot.push(`${x(k * SHARES)},${y(asc[k])}`, `${x((k + 1) * SHARES)},${y(asc[k])}`);
+    for (let k = 0; k < e.k; k++) { top.push(`${cx(k)},${y(desc[k])}`); bot.push(`${cx(k)},${y(asc[k])}`); }
+    if (e.k < n) {
+      const k = e.k, d0 = desc[k - 1] - asc[k - 1], d1 = desc[k] - asc[k], t = d0 / (d0 - d1);
+      top.push(`${x((k - 0.5 + t) * SHARES)},${y(asc[k - 1] + t * (asc[k] - asc[k - 1]))}`);
     }
     area = `<g class="over"><polygon points="${top.concat(bot.reverse()).join(' ')}" fill="var(--surplus)" opacity="0.35"/>
-      <text class="lbl" x="${x(SHARES * 0.5)}" y="${y((desc[0] + pMid) / 2) + 5}" style="fill:#047857">Potential gains from trade</text></g>`;
+      <text class="lbl" x="${x(0) + 6}" y="${y(pMid - 0.4 * (pMid - asc[0]))}" style="fill:#047857">Potential gains from trade</text></g>`;
   }
   document.getElementById('dbArea').innerHTML = area;
 }
