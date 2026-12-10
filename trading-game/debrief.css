@@ -1,0 +1,19 @@
+/* Trading game debrief chart (debrief.js): shared by board.html and debrief.html */
+:root {
+  --navy: #1a2744;
+  --grid: #ecece6;
+  --axis: #9ca3af;
+  --supply: #257de0;       /* supply (categorical slot 1) */
+  --demand: #dc2626;       /* demand (red, professor's choice) */
+  --surplus: #00b894;      /* potential gains from trade (slot 3) */
+}
+/* fonts like the professor's PowerPoint slides: Arial, black, large */
+.db-chart text { font-family: Arial, Helvetica, sans-serif; font-size: 20px; fill: #000; }
+.db-chart .ax-title { font-size: 20px; fill: #000; }
+.db-chart .vc { transition: transform 0.9s ease, fill 0.6s, opacity 0.6s; }
+.db-chart .over { animation: fadein 0.6s ease 0.6s both; }
+.db-chart .band { fill: none; stroke-opacity: 0.3; stroke-linecap: round; animation: fadein 0.6s ease 0.9s both; }   /* rough straight curve over the dots */
+.db-chart .lbl { font-size: 20px; }
+.db-chart .guide { stroke: #1a1a1a; stroke-width: 1.5; stroke-dasharray: 5 5; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .db-chart .vc { transition: none; } .db-chart .over, .db-chart .band { animation: none; } }

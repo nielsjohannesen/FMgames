@@ -18,9 +18,13 @@ its own folder (`index.html`, plus shared files where needed).
 - `tools/pricing-sheet.gs` — Google Apps Script the professor pastes into a Google
   Sheet; `tools/pricing-sheet-setup.md` — step-by-step setup guide for the professor
 - `trading-game/` — the trading game: `index.html` (students), `board.html` (price
-  board for the class monitor, unlinked; `?demo`), `model.js` (shared settings);
+  board for the class monitor, unlinked; `?demo`), `model.js` (shared settings),
+  `debrief.html` (students' debrief page, unlinked), `debrief.js` + `debrief.css` (the
+  debrief chart, shared by board, students' page and PNG export);
   `tools/trading-sheet.gs` + `tools/trading-sheet-setup.md` (its OWN Google Sheet);
   `tools/make-trading-codes.js` makes the alias + code slips (output git-ignored)
+- `tools/make-debrief-figures.js` — clean PNG debrief figures for the professor's PowerPoint
+  (output `debrief-figures/`, git-ignored)
 - Future games each get their own subfolder
 - `tools/make-pricing-codes.js` — makes the printable group-code slips
   (output is git-ignored; never commit the codes)
@@ -252,8 +256,14 @@ trade (price vs time since trading started) and dings for each one.
 - DEBRIEF (added 2026-12-07, wording by the professor): "Debrief" button next to Show
   scoreboard (only once trading is stopped). The board GET then also sends `valuations`
   (non-test, sorted, no aliases). Five steps (Back/Next, arrow keys; stats tiles hidden), titles
-  and texts are the professor's exact wording: 1 "Your valuations" (unordered bars, fixed
-  shuffle, no x-axis label), 2 "The supply curve" (ascending; x axis "Number of shares
+  and texts are the professor's exact wording: 1 "Your valuations" (one small navy dot per student, fixed
+  shuffle, no x-axis label). DOTS THROUGHOUT (professor, 2026-12-10): no bars or staircase lines;
+  each student has a blue supply dot and a red demand dot in the middle of their SHARES-wide step.
+  From step 2 on, each row of dots gets a BAND (professor, 2026-12-10): a broad see-through line
+  (30% opacity, same width all along, round ends) along the least-squares straight line through
+  the dots, just wide enough to cover every dot; it fades in after the dots have sorted. Shows the
+  usual straight curve while making clear it is a rough approximation
+  Price axis $25–$55, labels every $5 (professor, 2026-12-10, for steeper curves), 2 "The supply curve" (ascending; x axis "Number of shares
   offered"), 3 "The demand curve" (descending; "Number of shares wanted"), 4 "Predicted equilibrium" (both curves + ONE dashed horizontal line across
   the whole chart, labelled "Predicted price: $P"; no quantity line, no dot), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
   QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
@@ -262,10 +272,21 @@ trade (price vs time since trading started) and dings for each one.
   traces out the sellers' marginal cost" (below the supply curve, left).
   Convention (professor's choice): each student supplies SHARES shares and demands at most
   SHARES more, so each valuation is a step 3 shares wide; `equilibrium()` finds the crossing
-  (63 balanced students → $40, 90 shares). Bars are created once and moved with CSS
+  (63 balanced students → $40, 90 shares). Dots are created once and moved with CSS
   transforms so steps animate; the 3-s refresh doesn't redraw unless the step or size
-  changes. Colours: supply blue, demand RED (professor's choice), gains green. `?demo`
+  changes. Chart fonts match the professor's PowerPoint slides (Arial, black, 20px, labels not
+  bold; 2026-12-10). Colours: supply blue, demand RED (professor's choice), gains green. `?demo`
   works (63 valuations from VAL_CYCLE)
+- DEBRIEF IN THREE PLACES (professor, 2026-12-10), all drawn by `drawDebrief(svg, vals, step,
+  opts)` in `debrief.js` (texts: `debriefTexts(vals)`), so they always match:
+  1. the board (class's real valuations, with titles and texts);
+  2. `debrief.html` for students at home, at their own pace (demo class of 63, titles and texts,
+     Back/Next + arrow keys, fixed 1000×560 drawing that scales with the page);
+  3. `node tools/make-debrief-figures.js [folder]`: PNGs for slides, NO titles/texts, demo
+     class, 720×450 at 3× (4:3 slide, chart text ≈18 pt), dots a bit bigger (`dotSize` 0.42):
+     1-valuations, 2-supply, 3-demand, 4a-equilibrium (WITHOUT the blue/red curve labels),
+     4b-equilibrium-with-labels, 5-gains-from-trade.
+  "Potential gains from trade" label is on two lines, above the dashed line, left
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
   trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.
