@@ -25,12 +25,12 @@ const FIGURES = [
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 3, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 3 });
   await page.route(/^https?:/, r => r.abort());   // nothing leaves the computer
   await page.goto(PAGE);
   // keep only a bare chart on a white page
   await page.evaluate(({ width, height }) => {
-    document.body.innerHTML = `<svg id="fig" class="db-chart" style="width:${width}px;height:${height}px;background:#fff"></svg>`;
+    document.body.innerHTML = `<svg id="fig" class="db-chart static" style="width:${width}px;height:${height}px;background:#fff"></svg>`;
     document.body.style.cssText = 'margin:0;background:#fff';
   }, SIZE);
   for (const [file, step, labels] of FIGURES) {
