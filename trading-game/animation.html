@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Trading Game — Debrief (animation)</title>
+<link rel="stylesheet" href="debrief.css?v=1">
+<style>
+/* Students' page: the debrief of the trading game as a self-running animation (like a video,
+   with play/pause). Same steps and chart as debrief.html (debrief.js).
+   Uses the demo class (63 students, valuations $30–$50) and the same chart as the board. */
+:root { --bg: #f5f5f0; --card: #ffffff; --border: #e2e2dc; --muted: #6b7280; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #1a1a1a; min-height: 100vh; }
+header { background: var(--navy); color: #fff; padding: 0.9rem 2rem; }
+header h1 { font-size: 1.15rem; font-weight: 600; }
+.container { max-width: 1100px; margin: 0 auto; padding: 1.25rem; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.5rem; }
+.db-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.title { font-size: 1.35rem; font-weight: 700; color: var(--navy); }
+.db-nav { display: flex; align-items: center; gap: 0.5rem; }
+.db-nav .n { font-size: 0.9rem; color: var(--muted); margin: 0 0.3rem; font-variant-numeric: tabular-nums; }
+.btn { padding: 0.5rem 0.9rem; background: var(--navy); color: #fff; border: none; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.db-text { font-size: 1.1rem; line-height: 1.5; color: #333; margin: 0.35rem 0 0.5rem; max-width: 62rem; min-height: 4.5em; }
+.db-chart { width: 100%; height: auto; display: block; }
+.hint { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); }
+.btn.play { background: #15803d; min-width: 6.5rem; }
+.progress { height: 4px; background: #ecece6; border-radius: 2px; margin: 0.2rem 0 0.4rem; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--navy); }
+@media (max-width: 760px) { header { padding: 0.75rem 1rem; } .container { padding: 0.75rem; } .card { padding: 1rem; } .db-text { font-size: 1rem; } }
+</style>
+</head>
+<body>
+<header><h1>Trading Game — Debrief</h1></header>
+<div class="container">
+  <div class="card">
+    <div class="db-head">
+      <div class="title" id="dbTitle"></div>
+      <div class="db-nav"><button class="btn play" id="dbPlay">❚❚ Pause</button><button class="btn" id="dbBack">← Back</button><span class="n" id="dbN"></span><button class="btn" id="dbNext">Next →</button></div>
+    </div>
+    <div class="progress"><i id="dbProg"></i></div>
+    <div class="db-text" id="dbText"></div>
+    <svg id="dbChart" class="db-chart" role="img" aria-label="Valuations, supply and demand"></svg>
+  </div>
+  <div class="hint">The steps play by themselves. Pause at any time, or use Back and Next (or the arrow keys) to go through them at your own pace.</div>
+</div>
+<script src="model.js?v=4"></script>
+<script src="debrief.js?v=1"></script>
+<script>
+// A class of 63 students: three at each valuation from $30 to $50 (VAL_CYCLE in model.js)
+const VALS = Array.from({ length: 63 }, (_, i) => valuationFor(i)).sort((a, b) => a - b);
+const SIZE = { width: 1000, height: 560 };   // fixed drawing size; the chart scales with the page
+let step = 0;
+function show() {
+  const t = debriefTexts(VALS)[step];
+  document.getElementById('dbTitle').textContent = `${step + 1}. ${t[0]}`;
+  document.getElementById('dbText').innerHTML = t[1];
+  document.getElementById('dbN').textContent = `${step + 1} / ${DB_STEPS}`;
+  document.getElementById('dbBack').disabled = step === 0;
+  document.getElementById('dbNext').disabled = step === DB_STEPS - 1;
+  drawDebrief(document.getElementById('dbChart'), VALS, step, SIZE);
+}
+function go(delta) { step = Math.max(0, Math.min(DB_STEPS - 1, step + delta)); show(); restart(); pausedAt = 0; document.getElementById('dbProg').style.width = '0';
+  if (!playing) setPlay(false); }
+
+// Plays the steps by itself: each step stays long enough to read its text (about 3 words a
+// second) after the dots have moved; at the end it stops and offers to play again.
+let playing = true, t0 = 0, raf = 0;
+const stepTime = () => 2500 + debriefTexts(VALS)[step][1].split(/\s+/).length * 330;
+function restart() { t0 = performance.now(); }
+function setPlay(on) {
+  playing = on;
+  document.getElementById('dbPlay').textContent = on ? '❚❚ Pause' : step === DB_STEPS - 1 && progress() >= 1 ? '↻ Play again' : '▶ Play';
+  if (on) restart();
+}
+const progress = () => Math.min(1, (performance.now() - t0) / stepTime());
+function frame() {
+  if (playing) {
+    const f = progress();
+    document.getElementById('dbProg').style.width = (100 * f) + '%';
+    if (f >= 1) {
+      if (step < DB_STEPS - 1) { step++; show(); restart(); } else setPlay(false);
+    }
+  }
+  raf = requestAnimationFrame(frame);
+}
+document.getElementById('dbPlay').onclick = () => {
+  if (!playing && step === DB_STEPS - 1 && progress() >= 1) { step = 0; show(); }
+  if (playing) { playing = false; setPlay(false); pausedAt = progress(); }
+  else { setPlay(true); t0 = performance.now() - pausedAt * stepTime(); pausedAt = 0; }
+};
+let pausedAt = 0;
+document.getElementById('dbBack').onclick = () => go(-1);
+document.getElementById('dbNext').onclick = () => go(1);
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+});
+show(); restart(); frame();
+</script>
+</body>
+</html>

@@ -19,7 +19,8 @@ its own folder (`index.html`, plus shared files where needed).
   Sheet; `tools/pricing-sheet-setup.md` — step-by-step setup guide for the professor
 - `trading-game/` — the trading game: `index.html` (students), `board.html` (price
   board for the class monitor, unlinked; `?demo`), `model.js` (shared settings),
-  `debrief.html` (students' debrief page, unlinked), `debrief.js` + `debrief.css` (the
+  `debrief.html` (students' debrief page, unlinked), `animation.html` (the same debrief
+  playing by itself like a video, unlinked), `debrief.js` + `debrief.css` (the
   debrief chart, shared by board, students' page and PNG export);
   `tools/trading-sheet.gs` + `tools/trading-sheet-setup.md` (its OWN Google Sheet);
   `tools/make-trading-codes.js` makes the alias + code slips (output git-ignored)
@@ -282,6 +283,9 @@ trade (price vs time since trading started) and dings for each one.
   1. the board (class's real valuations, with titles and texts);
   2. `debrief.html` for students at home, at their own pace (demo class of 63, titles and texts,
      Back/Next + arrow keys, fixed 1000×560 drawing that scales with the page);
+     `animation.html` is the same page but plays itself (professor, 2026-12-10): each step stays
+     2.5 s + 0.33 s per word of its text (~64 s in all), progress bar, Pause/Play, "Play again" at
+     the end; Back/Next/arrow keys still work;
   3. `node tools/make-debrief-figures.js [folder]`: PNGs for slides, NO titles/texts, demo
      class, 720×450 at 3× (4:3 slide, chart text ≈18 pt), dots a bit bigger (`dotSize` 0.42):
      1-valuations, 2-supply, 3-demand, 4a-equilibrium (WITHOUT the blue/red curve labels),
