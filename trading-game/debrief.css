@@ -16,4 +16,6 @@
 .db-chart .lbl { font-size: 20px; }
 .db-chart .guide { stroke: #1a1a1a; stroke-width: 1.5; stroke-dasharray: 5 5; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .db-chart .vc { transition: none; } .db-chart .over, .db-chart .band { animation: none; } }
+/* The movement IS the lesson (professor, 2026-12-10), so the chart animates even when the
+   computer asks for reduced motion. Only the PNG export switches it off, with class "static". */
+.db-chart.static .vc { transition: none; } .db-chart.static .over, .db-chart.static .band { animation: none; }

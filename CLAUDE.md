@@ -291,6 +291,9 @@ trade (price vs time since trading started) and dings for each one.
      1-valuations, 2-supply, 3-demand, 4a-equilibrium (WITHOUT the blue/red curve labels),
      4b-equilibrium-with-labels, 5-gains-from-trade.
   "Potential gains from trade" label is on two lines, above the dashed line, left
+  The chart ALWAYS animates, also when the computer asks for reduced motion (the professor's
+  computer has that on, so the pages jumped from step to step); only the PNG export turns it off
+  (class "static" on the svg). Bump `debrief.css?v=N` in all three pages after CSS changes
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
   trader count, trading state), GET ?me=CODE (own portfolio, waiting report incl.
