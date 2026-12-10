@@ -252,8 +252,8 @@ trade (price vs time since trading started) and dings for each one.
 - DEBRIEF (added 2026-12-07, wording by the professor): "Debrief" button next to Show
   scoreboard (only once trading is stopped). The board GET then also sends `valuations`
   (non-test, sorted, no aliases). Five steps (Back/Next, arrow keys; stats tiles hidden), titles
-  and texts are the professor's exact wording: 1 "Your valuations" (unordered bars, fixed
-  shuffle, no x-axis label), 2 "The supply curve" (ascending; x axis "Number of shares
+  and texts are the professor's exact wording: 1 "Your valuations" (one small navy circle per student, fixed
+  shuffle, no x-axis label; circles fade into the bars at step 2; 2026-12-10), 2 "The supply curve" (ascending; x axis "Number of shares
   offered"), 3 "The demand curve" (descending; "Number of shares wanted"), 4 "Predicted equilibrium" (both curves + ONE dashed horizontal line across
   the whole chart, labelled "Predicted price: $P"; no quantity line, no dot), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
   QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
@@ -264,7 +264,8 @@ trade (price vs time since trading started) and dings for each one.
   SHARES more, so each valuation is a step 3 shares wide; `equilibrium()` finds the crossing
   (63 balanced students → $40, 90 shares). Bars are created once and moved with CSS
   transforms so steps animate; the 3-s refresh doesn't redraw unless the step or size
-  changes. Colours: supply blue, demand RED (professor's choice), gains green. `?demo`
+  changes. Chart fonts match the professor's PowerPoint slides (Arial, black, 20px, labels not
+  bold; 2026-12-10). Colours: supply blue, demand RED (professor's choice), gains green. `?demo`
   works (63 valuations from VAL_CYCLE)
 - Sheet API: POST actions newClass, start, stop, join {code, alias}, report {code,
   side, shares, price, other}, cancel {code}; GET (board: trades without aliases,
