@@ -284,7 +284,7 @@ trade (price vs time since trading started) and dings for each one.
   2. `debrief.html` for students at home, at their own pace (demo class of 63, titles and texts,
      Back/Next + arrow keys, fixed 1000×560 drawing that scales with the page);
      `animation.html` is the same page but plays itself (professor, 2026-12-10): each step stays
-     2.5 s + 0.33 s per word of its text (~64 s in all), progress bar, Pause/Play, "Play again" at
+     (2.5 s + 0.33 s per word of its text) / 4: 4 times faster, professor 2026-12-10 (~16 s in all), progress bar, Pause/Play, "Play again" at
      the end; Back/Next/arrow keys still work;
   3. `node tools/make-debrief-figures.js [folder]`: PNGs for slides, NO titles/texts, demo
      class, 720×450 at 3× (4:3 slide, chart text ≈18 pt), dots a bit bigger (`dotSize` 0.42):

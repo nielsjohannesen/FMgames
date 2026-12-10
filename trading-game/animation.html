@@ -68,7 +68,7 @@ function go(delta) { step = Math.max(0, Math.min(DB_STEPS - 1, step + delta)); s
 // Plays the steps by itself: each step stays long enough to read its text (about 3 words a
 // second) after the dots have moved; at the end it stops and offers to play again.
 let playing = true, t0 = 0, raf = 0;
-const stepTime = () => 2500 + debriefTexts(VALS)[step][1].split(/\s+/).length * 330;
+const stepTime = () => (2500 + debriefTexts(VALS)[step][1].split(/\s+/).length * 330) / 4;   // 4 times faster (professor, 2026-12-10)
 function restart() { t0 = performance.now(); }
 function setPlay(on) {
   playing = on;
