@@ -392,7 +392,7 @@ function drawDebrief(vals) {
   const W = svg.clientWidth || 900, H = svg.clientHeight || 420;
   const m = { l: 70, r: 24, t: 20, b: 60 };
   const n = vals.length, Q = n * SHARES, e = equilibrium(vals), step = V.step;
-  const yLo = 20, yHi = 60;   // price axis $20–$60 (professor, 2026-12-10): steeper curves than from $0
+  const yLo = 25, yHi = 55;   // price axis $25–$55 (professor, 2026-12-10): steeper curves than from $0
   const x = q => m.l + (W - m.l - m.r) * q / Q, y = p => m.t + (H - m.t - m.b) * (1 - (p - yLo) / (yHi - yLo));
 
   const texts = [
@@ -415,7 +415,7 @@ function drawDebrief(vals) {
   if (DB.sig !== sig) {
     DB.sig = sig;
     let g = '';
-    for (let p = yLo; p <= yHi; p += 10)
+    for (let p = yLo; p <= yHi; p += 5)
       g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/><text x="${m.l - 10}" y="${y(p) + 7}" text-anchor="end">$${p}</text>`;
     g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(yLo)}" y2="${y(yLo)}" stroke="var(--axis)"/>`;
     g += `<text class="ax-title" id="dbXT" x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle"></text><g id="dbTicks"></g>`;

@@ -255,7 +255,7 @@ trade (price vs time since trading started) and dings for each one.
   and texts are the professor's exact wording: 1 "Your valuations" (one small navy dot per student, fixed
   shuffle, no x-axis label). DOTS THROUGHOUT (professor, 2026-12-10): no bars or staircase lines;
   each student has a blue supply dot and a red demand dot in the middle of their SHARES-wide step.
-  Price axis $20–$60 (professor, 2026-12-10, for steeper curves), 2 "The supply curve" (ascending; x axis "Number of shares
+  Price axis $25–$55, labels every $5 (professor, 2026-12-10, for steeper curves), 2 "The supply curve" (ascending; x axis "Number of shares
   offered"), 3 "The demand curve" (descending; "Number of shares wanted"), 4 "Predicted equilibrium" (both curves + ONE dashed horizontal line across
   the whole chart, labelled "Predicted price: $P"; no quantity line, no dot), 5 "Potential gains from trade" (shaded between the curves up to the crossing,
   QUALITATIVE ONLY, no $ amount). The "what actually happened" step was dropped by the
